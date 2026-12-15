@@ -2,14 +2,14 @@
 psycopg2-binary==2.9.9        # driver PostgreSQL pour Python
 #sqlalchemy==1.4.52            # ORM et connexion base de données
 sqlalchemy==2.0.30
-geoalchemy2==0.15.1           # extension PostGIS pour SQLAlchemy
+geoalchemy2==0.15.1           # extension PostGIS pour SQLAlchemy ; requis par geopandas.to_postgis (fetch_gpe.py), jamais importé directement
 
 # === Ingestion & manipulation données ===
-requests==2.31.0              # téléchargement fichiers / appels API
+requests==2.33.0              # téléchargement fichiers / appels API
 pandas==2.2.0                 # manipulation de données tabulaires
 geopandas==0.14.3             # manipulation de données géographiques
-fiona==1.9.4                  # format de lecture/écriture géospatial
-pyproj==3.6.1                 # projections cartographiques
+fiona==1.9.4                  # lecture/écriture géospatiale ; dépendance de geopandas, épinglée pour la reproductibilité
+pyproj==3.6.1                 # projections cartographiques ; dépendance de geopandas, épinglée pour la reproductibilité
 shapely==2.0.3                # manipulation de géométries (dépendance geopandas)
 pyarrow==24.0.0               # lecture du Parquet INSEE (dépendance directe)
 
@@ -22,13 +22,14 @@ protobuf>=4.0,<7.0            # compatibilité avec dbt-postgres
 numpy==1.26.4                 # contrainte de compatibilité (pandas 2.2.0, shapely) ; non importé directement
 
 # === Configuration ===
-python-dotenv==1.0.0          # charger variables d'env depuis .env
+python-dotenv==1.2.2          # charger variables d'env depuis .env
 
 # === Qualité du code ===
 black==24.3.0                 # formatage automatique du code
 flake8==7.0.0                 # linting (détection d'erreurs de style)
 isort==5.13.2                 # tri automatique des imports
 mypy==1.9.0                   # vérification du typage statique
+types-requests==2.33.0.20260518  # types de requests pour mypy (sinon make typecheck échoue sur une installation neuve)
 pre-commit==3.7.0             # hooks git automatiques avant chaque commit
 
 # === Tests ===

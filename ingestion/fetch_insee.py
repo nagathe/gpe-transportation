@@ -143,7 +143,8 @@ def parse_insee(parquet_path: Path) -> pd.DataFrame:
         KeyError: Si une colonne ou une mesure attendue est absente du fichier.
     """
     # pyarrow n'est pas typé : appels ignorés ligne par ligne pour mypy strict
-    colonnes_fichier = pq.read_schema(parquet_path).names  # type: ignore[no-untyped-call]
+    schema = pq.read_schema(parquet_path)  # type: ignore[no-untyped-call]
+    colonnes_fichier = schema.names
     logger.info("Colonnes du fichier : %s", colonnes_fichier)
 
     attendues = COLONNES_LECTURE + ["GEO_OBJECT"]

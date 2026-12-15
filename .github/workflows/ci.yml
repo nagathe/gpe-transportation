@@ -26,17 +26,14 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
 
-      # Vérifie le formatage du code avec black
-      - name: black
-        run: black --check .
-
-      # Vérifie l'ordre des imports avec isort
-      - name: isort
-        run: isort --check-only .
+      # Mêmes commandes qu'en local (Makefile = source unique de vérité) :
+      # black + isort + flake8, puis mypy. Config dans pyproject.toml et .flake8.
+      - name: lint (black, isort, flake8)
+        run: make lint
 
       # Vérifie la cohérence des types avec mypy
-      - name: mypy
-        run: mypy --disable-error-code=import-untyped ingestion
+      - name: typecheck (mypy)
+        run: make typecheck
 
       # Lance les tests unitaires
       - name: pytest (unit)

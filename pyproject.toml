@@ -17,3 +17,20 @@ strict = true
 warn_return_any = true
 warn_unused_configs = true
 disallow_untyped_defs = true
+
+# Bibliothèques installées sans stubs de types : on ne les vérifie pas
+[[tool.mypy.overrides]]
+module = [
+    "pandas.*",
+    "geopandas.*",
+    "shapely.*",
+    "psycopg2.*",
+    "psycopg.*",
+    "pytest_postgresql.*",
+]
+ignore_missing_imports = true
+
+# Les tests n'ont pas à annoter chaque fonction (les autres règles restent actives)
+[[tool.mypy.overrides]]
+module = "tests.*"
+disallow_untyped_defs = false

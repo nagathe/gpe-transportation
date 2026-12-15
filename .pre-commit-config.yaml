@@ -5,7 +5,7 @@
 
 repos:
   - repo: https://github.com/psf/black
-    rev: 23.12.0
+    rev: 24.3.0 # même version que requirements.txt
     hooks:
       - id: black
         language_version: python3
@@ -15,7 +15,8 @@ repos:
     hooks:
       - id: isort
 
-  # - repo: https://github.com/PyCQA/flake8  # ← COMMENTE OU DELETE
-  #   rev: 6.1.0
-  #   hooks:
-  #     - id: flake8
+  # Lit la config dans .flake8 (88 caractères, comme black)
+  - repo: https://github.com/PyCQA/flake8
+    rev: 7.0.0 # même version que requirements.txt
+    hooks:
+      - id: flake8
