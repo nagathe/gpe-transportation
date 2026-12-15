@@ -8,6 +8,7 @@ sans appel réseau ni base de données. Les dépendances externes sont mockées.
 
 import zipfile
 from pathlib import Path
+from typing import Any
 from unittest.mock import MagicMock, patch
 
 import geopandas as gpd
@@ -22,7 +23,7 @@ from ingestion.fetch_gpe import download_gpe, est_gare_gpe, extract_gpe, parse_g
 # ─────────────────────────────────────────────
 
 
-def make_shapefile(tmp_path: Path, rows: list[dict]) -> Path:
+def make_shapefile(tmp_path: Path, rows: list[dict[str, Any]]) -> Path:
     """Crée un shapefile minimal dans tmp_path à partir d'une liste de dicts.
 
     Chaque dict doit contenir : LIBELLE, LIGNE, CONNEX, producteur, geometry.

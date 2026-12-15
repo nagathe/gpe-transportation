@@ -105,12 +105,12 @@ class TestINSEEIngestion:
             count = conn.execute(
                 text("SELECT COUNT(*) FROM raw.insee_communes")
             ).scalar()
-            assert count > 0, "Table raw.insee_communes est vide"
+            assert count is not None and count > 0, "Table raw.insee_communes est vide"
 
     def test_code_commune_unique(self):
         """Vérifie que les codes communes sont uniques."""
         with ENGINE.connect() as conn:
-            total, unique = conn.execute(
+            row = conn.execute(
                 text(
                     """
                     SELECT COUNT(*), COUNT(DISTINCT code_commune)
@@ -118,6 +118,8 @@ class TestINSEEIngestion:
                 """
                 )
             ).fetchone()
+            assert row is not None
+            total, unique = row
             msg = (
                 f"Doublons détectés : {total} rows mais "
                 f"{unique} code_commune uniques"
@@ -127,7 +129,7 @@ class TestINSEEIngestion:
     def test_revenu_median_coverage(self):
         """Vérifie que revenu_median a au moins 80% de couverture."""
         with ENGINE.connect() as conn:
-            total, with_val, coverage_pct = conn.execute(
+            row = conn.execute(
                 text(
                     """
                     SELECT
@@ -141,6 +143,8 @@ class TestINSEEIngestion:
                 """
                 )
             ).fetchone()
+            assert row is not None
+            total, with_val, coverage_pct = row
             msg = (
                 f"revenu_median couverture insuffisante : "
                 f"{coverage_pct}% ({with_val}/{total})"
@@ -150,7 +154,7 @@ class TestINSEEIngestion:
     def test_taux_chomage_coverage(self):
         """Vérifie que taux_chomage a au moins 35% de couverture."""
         with ENGINE.connect() as conn:
-            total, with_val, coverage_pct = conn.execute(
+            row = conn.execute(
                 text(
                     """
                     SELECT
@@ -164,6 +168,8 @@ class TestINSEEIngestion:
                 """
                 )
             ).fetchone()
+            assert row is not None
+            total, with_val, coverage_pct = row
             msg = (
                 f"taux_chomage couverture insuffisante : "
                 f"{coverage_pct}% ({with_val}/{total})"
@@ -182,6 +188,8 @@ class TestINSEEIngestion:
                 """
                 )
             ).fetchone()
+
+            assert result is not None
 
             if result[0] is None:
                 pytest.skip("revenu_median : aucune donnée non-NULL")
@@ -204,6 +212,8 @@ class TestINSEEIngestion:
                 """
                 )
             ).fetchone()
+
+            assert result is not None
 
             if result[0] is None:
                 pytest.skip("taux_chomage : aucune donnée non-NULL")

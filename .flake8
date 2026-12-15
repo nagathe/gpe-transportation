@@ -1,0 +1,13 @@
+# Configuration flake8 : alignée sur black/isort (88 caractères, cf. pyproject.toml)
+[flake8]
+max-line-length = 88
+# E203 et W503 : règles de flake8 qui contredisent le formatage de black
+extend-ignore = E203, W503
+exclude =
+    .git,
+    .venv,
+    .mypy_cache,
+    .pytest_cache,
+    __pycache__,
+    dbt/dbt_packages,
+    dbt/target
