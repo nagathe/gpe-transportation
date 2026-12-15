@@ -60,7 +60,7 @@ gpe/
 ### 1. Configurer l'environnement
 
 ```bash
-cp .env.exemple .env
+cp .env.example .env
 ```
 
 Ensuite édite `.env` pour ajouter ta clé API IDFM :
