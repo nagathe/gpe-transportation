@@ -5,7 +5,7 @@ sqlalchemy==2.0.30
 geoalchemy2==0.15.1           # extension PostGIS pour SQLAlchemy ; requis par geopandas.to_postgis (fetch_gpe.py), jamais importé directement
 
 # === Ingestion & manipulation données ===
-requests==2.31.0              # téléchargement fichiers / appels API
+requests==2.33.0              # téléchargement fichiers / appels API
 pandas==2.2.0                 # manipulation de données tabulaires
 geopandas==0.14.3             # manipulation de données géographiques
 fiona==1.9.4                  # lecture/écriture géospatiale ; dépendance de geopandas, épinglée pour la reproductibilité
@@ -22,7 +22,7 @@ protobuf>=4.0,<7.0            # compatibilité avec dbt-postgres
 numpy==1.26.4                 # contrainte de compatibilité (pandas 2.2.0, shapely) ; non importé directement
 
 # === Configuration ===
-python-dotenv==1.0.0          # charger variables d'env depuis .env
+python-dotenv==1.2.2          # charger variables d'env depuis .env
 
 # === Qualité du code ===
 black==24.3.0                 # formatage automatique du code
