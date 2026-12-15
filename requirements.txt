@@ -2,14 +2,14 @@
 psycopg2-binary==2.9.9        # driver PostgreSQL pour Python
 #sqlalchemy==1.4.52            # ORM et connexion base de données
 sqlalchemy==2.0.30
-geoalchemy2==0.15.1           # extension PostGIS pour SQLAlchemy
+geoalchemy2==0.15.1           # extension PostGIS pour SQLAlchemy ; requis par geopandas.to_postgis (fetch_gpe.py), jamais importé directement
 
 # === Ingestion & manipulation données ===
 requests==2.31.0              # téléchargement fichiers / appels API
 pandas==2.2.0                 # manipulation de données tabulaires
 geopandas==0.14.3             # manipulation de données géographiques
-fiona==1.9.4                  # format de lecture/écriture géospatial
-pyproj==3.6.1                 # projections cartographiques
+fiona==1.9.4                  # lecture/écriture géospatiale ; dépendance de geopandas, épinglée pour la reproductibilité
+pyproj==3.6.1                 # projections cartographiques ; dépendance de geopandas, épinglée pour la reproductibilité
 shapely==2.0.3                # manipulation de géométries (dépendance geopandas)
 pyarrow==24.0.0               # lecture du Parquet INSEE (dépendance directe)
 
