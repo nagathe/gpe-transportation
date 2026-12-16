@@ -66,11 +66,11 @@ gpe/
 cp .env.example .env
 ```
 
-Ensuite édite `.env` pour ajouter ta clé API IDFM :
+Ensuite, éditer `.env` pour ajouter la clé API IDFM :
 
 ```bash
 nano .env
-# Remplacer YOUR_API_KEY_HERE par ta clé IDFM
+# Remplacer YOUR_API_KEY_HERE par la clé IDFM
 ```
 
 **Obtenir les clés :**
@@ -100,9 +100,12 @@ make docker-up
 | Grafana    | http://localhost:3000 |
 | PostgreSQL | localhost:5432        |
 
-Grafana est configuré automatiquement au démarrage : la source de données `PostgreSQL`
-(qui lit la base `POSTGRES_DB` de `.env`) et le dashboard sont déjà en place, rien à importer
-(voir [Visualisation](#visualisation--dashboard-grafana)).
+**Accès local uniquement :** les ports sont liés à `127.0.0.1` dans `docker-compose.yml`. PostgreSQL et Grafana
+(mot de passe par défaut `admin`) ne sont joignables que depuis cette machine, pas depuis le réseau.
+
+**Base neuve :** lancer une fois `make db-init` (voir [Lancer le pipeline](#lancer-le-pipeline)). `make docker-up` le rappelle.
+
+Grafana est préconfiguré (source de données et dashboard), voir [Visualisation](#visualisation--dashboard-grafana).
 
 ### 4. Vérifier l'installation
 
@@ -155,9 +158,9 @@ docker logs grafana  # Logs Grafana
 
 ## Lancer le pipeline
 
-```bash
-export DATABASE_URL=postgresql://gpe:gpe@localhost:5432/gpe
+`DATABASE_URL` est lue depuis `.env` (à ajouter si elle est absente, modèle dans `.env.example`).
 
+```bash
 make db-init       # Crée les schémas et tables
 make ingest        # Télécharge et charge les données brutes
 make dbt-run       # Transforme raw → staging → mart
@@ -199,12 +202,8 @@ Au démarrage, Grafana lit les fichiers de `grafana/provisioning/` (montés par 
 | `provisioning/dashboards/dashboards.yml` | Charge les dashboards JSON du dossier `grafana/dashboards/` |
 
 Conséquences :
-- Aucun import manuel : après `make docker-up`, le dashboard est déjà dans Grafana.
 - La source et le dashboard sont en **lecture seule** dans l'interface : pour les modifier, éditer les fichiers du dépôt puis relancer Grafana (`docker compose restart grafana`).
-- Le dashboard désigne la source par son nom `PostgreSQL` : ne pas renommer la source sans mettre à jour le JSON.
-- Pour visualiser une autre base (par exemple `gpe_demo` pour tester), changer `POSTGRES_DB` dans `.env` puis `make docker-up`.
-
-**Si tu avais déjà Grafana avec une source créée à la main** (volume existant) : relancer `make docker-up` suffit. Ta source manuelle reste visible mais la source `PostgreSQL` du dépôt devient la source par défaut ; tu peux supprimer l'ancienne dans l'interface (Connections → Data sources) pour ne garder qu'une source.
+- Le dashboard désigne la source par son nom `PostgreSQL` : ne pas renommer la source, Grafana ne démarrerait plus.
 
 ### Dashboard : "GPE — Les inégalités de mobilité vont-elles diminuer ?"
 
@@ -307,7 +306,7 @@ psql -h localhost -U gpe -d gpe -c "SELECT 1"
 
 - INSEE et GTFS peuvent être temporairement indisponibles
 - Relancer avec `make ingest` après quelques minutes
-- Vérifier votre connexion internet
+- Vérifier la connexion internet
 
 ### ❌ dbt échoue
 
