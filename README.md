@@ -42,6 +42,9 @@ gpe/
 │   └── health_check.sql  # Requêtes d'audit de la base
 ├── grafana/          # Dashboards de visualisation
 │   ├── dashboards/   # Fichiers JSON des dashboards Grafana
+│   ├── provisioning/ # Configuration chargée automatiquement par Grafana
+│   │   ├── datasources/  # Source de données PostgreSQL
+│   │   └── dashboards/   # Chargement des dashboards du dossier dashboards/
 │   └── queries/      # Requêtes SQL pour référence
 ├── docker-compose.yml
 └── pytest.ini        # Configuration pytest
@@ -96,6 +99,10 @@ make docker-up
 |------------|-----------------------|
 | Grafana    | http://localhost:3000 |
 | PostgreSQL | localhost:5432        |
+
+Grafana est configuré automatiquement au démarrage : la source de données `PostgreSQL`
+(qui lit la base `POSTGRES_DB` de `.env`) et le dashboard sont déjà en place, rien à importer
+(voir [Visualisation](#visualisation--dashboard-grafana)).
 
 ### 4. Vérifier l'installation
 
@@ -182,12 +189,22 @@ make test-integration  # Tests d'intégration uniquement
 **URL :** http://localhost:3000  
 Connexion par défaut : `admin` / `admin`
 
-### Importer le dashboard
+### Configuration automatique (provisioning)
 
-1. Ouvrir Grafana → Home → New → Import
-2. Copier-coller le contenu de `grafana/dashboards/gpe-inegalites-mobilite.json`
-3. Sélectionner `PostgreSQL` comme datasource
-4. Cliquer sur Import
+Au démarrage, Grafana lit les fichiers de `grafana/provisioning/` (montés par `docker-compose.yml`) :
+
+| Fichier | Rôle |
+|---------|------|
+| `provisioning/datasources/postgres.yml` | Crée la source `PostgreSQL` (hôte `postgres:5432`, utilisateur, mot de passe et base lus dans `.env`) |
+| `provisioning/dashboards/dashboards.yml` | Charge les dashboards JSON du dossier `grafana/dashboards/` |
+
+Conséquences :
+- Aucun import manuel : après `make docker-up`, le dashboard est déjà dans Grafana.
+- La source et le dashboard sont en **lecture seule** dans l'interface : pour les modifier, éditer les fichiers du dépôt puis relancer Grafana (`docker compose restart grafana`).
+- Le dashboard désigne la source par son nom `PostgreSQL` : ne pas renommer la source sans mettre à jour le JSON.
+- Pour visualiser une autre base (par exemple `gpe_demo` pour tester), changer `POSTGRES_DB` dans `.env` puis `make docker-up`.
+
+**Si tu avais déjà Grafana avec une source créée à la main** (volume existant) : relancer `make docker-up` suffit. Ta source manuelle reste visible mais la source `PostgreSQL` du dépôt devient la source par défaut ; tu peux supprimer l'ancienne dans l'interface (Connections → Data sources) pour ne garder qu'une source.
 
 ### Dashboard : "GPE — Les inégalités de mobilité vont-elles diminuer ?"
 
