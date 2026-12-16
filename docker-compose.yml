@@ -1,13 +1,16 @@
 services:
   postgres:
     image: postgis/postgis:15-3.4
+    # Cette image n'est publiée que pour amd64 : sur Mac Apple Silicon (arm64),
+    # elle tourne en émulation. À retirer si l'image passe en multi-architecture.
     platform: linux/amd64
     environment:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       POSTGRES_DB: ${POSTGRES_DB}
     ports:
-      - "5432:5432"
+      # 127.0.0.1 : accessible seulement depuis cette machine (pas depuis le réseau)
+      - "127.0.0.1:5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -21,12 +24,20 @@ services:
       postgres:
         condition: service_healthy
     ports:
-      - "3000:3000"
+      # 127.0.0.1 : accessible seulement depuis cette machine (pas depuis le réseau)
+      - "127.0.0.1:3000:3000"
     environment:
       GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER}
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD}
+      # Lues par grafana/provisioning/datasources/postgres.yml
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
     volumes:
       - grafana_data:/var/lib/grafana
+      - ./grafana/provisioning/datasources:/etc/grafana/provisioning/datasources:ro
+      - ./grafana/provisioning/dashboards:/etc/grafana/provisioning/dashboards:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
 
 volumes:
   postgres_data:

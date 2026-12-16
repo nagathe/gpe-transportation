@@ -42,6 +42,9 @@ gpe/
 │   └── health_check.sql  # Requêtes d'audit de la base
 ├── grafana/          # Dashboards de visualisation
 │   ├── dashboards/   # Fichiers JSON des dashboards Grafana
+│   ├── provisioning/ # Configuration chargée automatiquement par Grafana
+│   │   ├── datasources/  # Source de données PostgreSQL
+│   │   └── dashboards/   # Chargement des dashboards du dossier dashboards/
 │   └── queries/      # Requêtes SQL pour référence
 ├── docker-compose.yml
 └── pytest.ini        # Configuration pytest
@@ -63,11 +66,11 @@ gpe/
 cp .env.example .env
 ```
 
-Ensuite édite `.env` pour ajouter ta clé API IDFM :
+Ensuite, éditer `.env` pour ajouter la clé API IDFM :
 
 ```bash
 nano .env
-# Remplacer YOUR_API_KEY_HERE par ta clé IDFM
+# Remplacer YOUR_API_KEY_HERE par la clé IDFM
 ```
 
 **Obtenir les clés :**
@@ -96,6 +99,13 @@ make docker-up
 |------------|-----------------------|
 | Grafana    | http://localhost:3000 |
 | PostgreSQL | localhost:5432        |
+
+**Accès local uniquement :** les ports sont liés à `127.0.0.1` dans `docker-compose.yml`. PostgreSQL et Grafana
+(mot de passe par défaut `admin`) ne sont joignables que depuis cette machine, pas depuis le réseau.
+
+**Base neuve :** lancer une fois `make db-init` (voir [Lancer le pipeline](#lancer-le-pipeline)). `make docker-up` le rappelle.
+
+Grafana est préconfiguré (source de données et dashboard), voir [Visualisation](#visualisation--dashboard-grafana).
 
 ### 4. Vérifier l'installation
 
@@ -148,9 +158,9 @@ docker logs grafana  # Logs Grafana
 
 ## Lancer le pipeline
 
-```bash
-export DATABASE_URL=postgresql://gpe:gpe@localhost:5432/gpe
+`DATABASE_URL` est lue depuis `.env` (à ajouter si elle est absente, modèle dans `.env.example`).
 
+```bash
 make db-init       # Crée les schémas et tables
 make ingest        # Télécharge et charge les données brutes
 make dbt-run       # Transforme raw → staging → mart
@@ -182,12 +192,18 @@ make test-integration  # Tests d'intégration uniquement
 **URL :** http://localhost:3000  
 Connexion par défaut : `admin` / `admin`
 
-### Importer le dashboard
+### Configuration automatique (provisioning)
 
-1. Ouvrir Grafana → Home → New → Import
-2. Copier-coller le contenu de `grafana/dashboards/gpe-inegalites-mobilite.json`
-3. Sélectionner `PostgreSQL` comme datasource
-4. Cliquer sur Import
+Au démarrage, Grafana lit les fichiers de `grafana/provisioning/` (montés par `docker-compose.yml`) :
+
+| Fichier | Rôle |
+|---------|------|
+| `provisioning/datasources/postgres.yml` | Crée la source `PostgreSQL` (hôte `postgres:5432`, utilisateur, mot de passe et base lus dans `.env`) |
+| `provisioning/dashboards/dashboards.yml` | Charge les dashboards JSON du dossier `grafana/dashboards/` |
+
+Conséquences :
+- La source et le dashboard sont en **lecture seule** dans l'interface : pour les modifier, éditer les fichiers du dépôt puis relancer Grafana (`docker compose restart grafana`).
+- Le dashboard désigne la source par son nom `PostgreSQL` : ne pas renommer la source, Grafana ne démarrerait plus.
 
 ### Dashboard : "GPE — Les inégalités de mobilité vont-elles diminuer ?"
 
@@ -290,7 +306,7 @@ psql -h localhost -U gpe -d gpe -c "SELECT 1"
 
 - INSEE et GTFS peuvent être temporairement indisponibles
 - Relancer avec `make ingest` après quelques minutes
-- Vérifier votre connexion internet
+- Vérifier la connexion internet
 
 ### ❌ dbt échoue
 

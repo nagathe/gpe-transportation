@@ -1,0 +1,22 @@
+# Source de données créée automatiquement au démarrage de Grafana (provisioning).
+# Le nom "PostgreSQL" est celui que le dashboard JSON référence : ne pas le changer
+# sans modifier grafana/dashboards/gpe-inegalites-mobilite.json.
+# Les ${...} sont remplacés par les variables d'environnement du conteneur
+# (transmises par docker-compose.yml depuis .env).
+apiVersion: 1
+
+datasources:
+  - name: PostgreSQL
+    uid: gpe-postgres
+    type: grafana-postgresql-datasource
+    access: proxy
+    # "postgres" = nom du service dans docker-compose.yml (réseau interne Docker)
+    url: postgres:5432
+    user: ${POSTGRES_USER}
+    isDefault: true
+    jsonData:
+      database: ${POSTGRES_DB}
+      sslmode: disable
+      postgresVersion: 1500
+    secureJsonData:
+      password: ${POSTGRES_PASSWORD}
