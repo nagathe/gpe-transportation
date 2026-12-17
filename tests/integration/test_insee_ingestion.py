@@ -10,6 +10,11 @@ import os
 import pytest
 from sqlalchemy import create_engine, text
 
+# Ces tests lisent les vraies données chargées en base : sans DATABASE_URL,
+# on ignore le fichier au lieu de planter à la collecte (#18).
+if "DATABASE_URL" not in os.environ:
+    pytest.skip("DATABASE_URL absent : base non configurée", allow_module_level=True)
+
 ENGINE = create_engine(os.environ["DATABASE_URL"])
 
 

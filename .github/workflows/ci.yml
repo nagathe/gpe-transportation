@@ -39,18 +39,64 @@ jobs:
       - name: pytest (unit)
         run: pytest tests/unit/ -v
 
-      # NOTE: Tests d'intégration temporairement désactivés en CI
-      # Raison: dépendance à des téléchargements externes (INSEE, GTFS, GPE)
-      # qui sont fragiles en CI (blocages, timeouts, etc.)
-      #
-      # Tests d'intégration disponibles localement:
-      # - Ils passent avec une vraie base PostgreSQL locale (gpe_test)
-      # - Utiles pour développement et vérification avant merge
-      #
-      # À faire: créer des fixtures de test pour les fichiers externes
-      # et ajouter les tests d'intégration au CI avec une infrastructure robuste
-      #
-      # - name: pytest (integration)
-      #   run: pytest tests/integration/ -v
-      #   env:
-      #     DATABASE_URL: postgresql://gpe:gpe@localhost:5432/gpe_test
+  # Modèles dbt et tests d'intégration, sans aucun téléchargement externe :
+  # les tables raw sont remplies par un petit jeu de données fictives
+  # (tests/fixtures/raw_minimal.sql).
+  integration:
+    # Version fixée : le chemin de pg_ctl (PostgreSQL 16) en dépend
+    runs-on: ubuntu-24.04
+
+    # Même image que docker-compose.yml : Postgres + PostGIS
+    services:
+      postgres:
+        image: postgis/postgis:15-3.4
+        env:
+          POSTGRES_USER: gpe
+          POSTGRES_PASSWORD: gpe
+          POSTGRES_DB: gpe_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U gpe"
+          --health-interval 5s
+          --health-retries 10
+
+    # Lus par dbt (dbt/profiles.yml). DATABASE_URL n'est volontairement PAS
+    # défini ici : les tests INSEE et GPE (vraies données) s'ignorent sans elle.
+    # La base s'appelle gpe_ci : le jeu de test refuse toute base hors _test/_ci.
+    env:
+      POSTGRES_USER: gpe
+      POSTGRES_PASSWORD: gpe
+      POSTGRES_DB: gpe_ci
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      # Les tests à base temporaire (pytest-postgresql) lancent leur propre
+      # serveur : il leur faut les binaires Postgres et PostGIS.
+      - name: Install PostgreSQL et PostGIS (pour pytest-postgresql)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-16-postgis-3
+
+      # DATABASE_URL seulement sur cette étape (voir plus haut)
+      - name: Créer les tables et charger le jeu de test
+        run: |
+          make db-init
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f tests/fixtures/raw_minimal.sql
+        env:
+          DATABASE_URL: postgresql://gpe:gpe@localhost:5432/gpe_ci
+
+      # Construit les modèles puis lance les tests dbt
+      - name: dbt build
+        run: make dbt-build
+
+      - name: pytest (integration)
+        run: pytest tests/integration/ -v --postgresql-exec=/usr/lib/postgresql/16/bin/pg_ctl
