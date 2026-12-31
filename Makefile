@@ -1,7 +1,14 @@
 SHELL := /bin/bash
 
-# Charge .env (POSTGRES_*, etc.) et l'exporte vers les commandes (dbt, psql)
+# Charge .env (POSTGRES_*, etc.) et l'exporte vers les commandes (dbt, psql).
+# Priorité : ligne de commande > terminal > .env
+# Les variables listées dans .env.example et déjà définies dans le terminal sont
+# mises de côté avant de lire .env, puis restaurées.
+ENV_VARS := $(shell sed -n 's/^\([A-Z][A-Z0-9_]*\)=.*/\1/p' .env.example)
+DU_TERMINAL := $(foreach v,$(ENV_VARS),$(if $(filter environment,$(origin $(v))),$(v)))
+$(foreach v,$(DU_TERMINAL),$(eval SAUVE_$(v) := $$(value $(v))))
 -include .env
+$(foreach v,$(DU_TERMINAL),$(eval $(v) = $$(SAUVE_$(v))))
 export
 
 PYTHON ?= python
@@ -11,7 +18,7 @@ DBT_DIR := dbt
 
 .PHONY: help \
 	docker-up docker-down \
-	check-db-url db-init \
+	check-db-url check-db db-init \
 	ingest ingest-gtfs ingest-insee ingest-gpe \
 	dbt-run dbt-test dbt-build \
 	test test-unit test-integration \
@@ -40,7 +47,7 @@ docker-up:
 	docker compose up -d
 	@echo ""
 	@echo "Services démarrés, accessibles seulement depuis cette machine (127.0.0.1)."
-	@echo "Base neuve (premier démarrage) ? Lancer 'make db-init' une fois pour créer les tables."
+	@echo "Base neuve : les tables sont créées automatiquement au premier démarrage."
 
 docker-down:
 	docker compose down
@@ -48,27 +55,37 @@ docker-down:
 check-db-url:
 	@test -n "$$DATABASE_URL" || (echo "DATABASE_URL doit être défini, ex : postgresql://gpe:gpe@localhost:5432/gpe" && exit 1)
 
-db-init: check-db-url
+# Affiche la base visée et refuse si DATABASE_URL (psql, ingestion) et
+# POSTGRES_DB (dbt) n'en désignent pas la même. DATABASE_URL peut être absente.
+check-db:
+	@url="$${DATABASE_URL%%\?*}"; db="$${url##*/}"; \
+	if [ -n "$$url" ] && [ "$$db" != "$$POSTGRES_DB" ]; then \
+		echo "Refus : DATABASE_URL vise la base '$$db' mais POSTGRES_DB vaut '$$POSTGRES_DB'."; \
+		exit 1; \
+	fi; \
+	echo "Base visée : $${db:-$$POSTGRES_DB}"
+
+db-init: check-db-url check-db
 	psql "$$DATABASE_URL" -f db/init.sql
 
 ingest: ingest-gtfs ingest-insee ingest-gpe
 
-ingest-gtfs: check-db-url
+ingest-gtfs: check-db-url check-db
 	$(PYTHON) ingestion/fetch_gtfs.py
 
-ingest-insee: check-db-url
+ingest-insee: check-db-url check-db
 	$(PYTHON) ingestion/fetch_insee.py
 
-ingest-gpe: check-db-url
+ingest-gpe: check-db-url check-db
 	$(PYTHON) ingestion/fetch_gpe.py
 
-dbt-run:
+dbt-run: check-db
 	cd $(DBT_DIR) && dbt run
 
-dbt-test:
+dbt-test: check-db
 	cd $(DBT_DIR) && dbt test
 
-dbt-build:
+dbt-build: check-db
 	cd $(DBT_DIR) && dbt build
 
 test:

@@ -103,7 +103,7 @@ make docker-up
 **Accès local uniquement :** les ports sont liés à `127.0.0.1` dans `docker-compose.yml`. PostgreSQL et Grafana
 (mot de passe par défaut `admin`) ne sont joignables que depuis cette machine, pas depuis le réseau.
 
-**Base neuve :** lancer une fois `make db-init` (voir [Lancer le pipeline](#lancer-le-pipeline)). `make docker-up` le rappelle.
+**Base neuve :** les tables sont créées automatiquement au premier démarrage (`db/init.sql`). `make db-init` reste utile pour appliquer ce script à une base qui existe déjà.
 
 Grafana est préconfiguré (source de données et dashboard), voir [Visualisation](#visualisation--dashboard-grafana).
 
