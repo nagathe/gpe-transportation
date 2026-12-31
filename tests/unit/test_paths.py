@@ -21,6 +21,7 @@ print(fetch_gpe.GPE_DATA_DIR)
 
 
 def test_chemins_independants_du_dossier_courant(tmp_path: Path) -> None:
+    """Lancés depuis un dossier temporaire, les chemins restent dans le dépôt."""
     resultat = subprocess.run(
         [sys.executable, "-c", CODE],
         cwd=tmp_path,
