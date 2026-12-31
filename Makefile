@@ -47,7 +47,7 @@ docker-up:
 	docker compose up -d
 	@echo ""
 	@echo "Services démarrés, accessibles seulement depuis cette machine (127.0.0.1)."
-	@echo "Base neuve (premier démarrage) ? Lancer 'make db-init' une fois pour créer les tables."
+	@echo "Base neuve : les tables sont créées automatiquement au premier démarrage."
 
 docker-down:
 	docker compose down

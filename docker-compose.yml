@@ -13,6 +13,9 @@ services:
       - "127.0.0.1:5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
+      # Exécuté automatiquement, uniquement à la création d'une base neuve (volume
+      # vide). 20- : après le script PostGIS fourni par l'image (10_postgis.sh).
+      - ./db/init.sql:/docker-entrypoint-initdb.d/20-init.sql:ro
     healthcheck:
       test: ["CMD", "pg_isready", "-U", "${POSTGRES_USER}"]
       interval: 5s
