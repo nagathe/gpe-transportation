@@ -33,6 +33,7 @@ help:
 	@printf "  make ingest-gtfs       Lance uniquement l'ingestion GTFS\n"
 	@printf "  make ingest-insee      Lance uniquement l'ingestion INSEE\n"
 	@printf "  make ingest-gpe        Lance uniquement l'ingestion GPE\n"
+	@printf "  ... FORCE_DOWNLOAD=1   Retélécharge les fichiers déjà présents\n"
 	@printf "  make dbt-run           Exécute les modèles dbt\n"
 	@printf "  make dbt-test          Exécute les tests dbt\n"
 	@printf "  make test-unit         Exécute les tests unitaires\n"

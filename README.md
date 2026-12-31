@@ -103,7 +103,7 @@ make docker-up
 **Accès local uniquement :** les ports sont liés à `127.0.0.1` dans `docker-compose.yml`. PostgreSQL et Grafana
 (mot de passe par défaut `admin`) ne sont joignables que depuis cette machine, pas depuis le réseau.
 
-**Base neuve :** les tables sont créées automatiquement au premier démarrage (`db/init.sql`). `make db-init` reste utile pour appliquer ce script à une base qui existe déjà.
+**Base neuve :** les tables sont créées automatiquement au premier démarrage (`db/init.sql`). `make db-init` reste utile pour appliquer ce script à une base qui existe déjà (par exemple pour ajouter la colonne `loaded_at`, date de chargement des tables `raw`).
 
 Grafana est préconfiguré (source de données et dashboard), voir [Visualisation](#visualisation--dashboard-grafana).
 
@@ -173,7 +173,11 @@ Ou tout en une commande :
 make all
 ```
 
-**⚠️ Note sur l'ingestion :** Les téléchargements externes (INSEE, GTFS, GPE) prennent **environ 10 à 12 minutes** (mesuré : GTFS ≈ 8 min, INSEE ≈ 2 min dont ≈ 100 s de téléchargement), selon la connexion. Le fichier INSEE (Parquet, ≈ 320 Mo) est conservé dans `data/raw/insee/` et réutilisé aux exécutions suivantes. Ne pas interrompre.
+**⚠️ Note sur l'ingestion :** Les téléchargements externes (INSEE, GTFS, GPE) prennent au premier lancement **environ 10 à 12 minutes** (mesuré : GTFS ≈ 8 min, INSEE ≈ 2 min dont ≈ 100 s de téléchargement), selon la connexion. Les trois fichiers téléchargés sont conservés dans `data/raw/` et réutilisés aux exécutions suivantes. Pour avoir des données à jour (le GTFS change souvent) :
+
+```bash
+make ingest FORCE_DOWNLOAD=1
+```
 
 ---
 
@@ -304,9 +308,16 @@ psql -h localhost -U gpe -d gpe -c "SELECT 1"
 
 ### ❌ Ingest échoue (téléchargements bloqués)
 
-- INSEE et GTFS peuvent être temporairement indisponibles
-- Relancer avec `make ingest` après quelques minutes
+- Une panne courte est gérée automatiquement : 4 essais, avec 2, 4 puis 8 s d'attente
+- Si la panne dure, relancer `make ingest` après quelques minutes : les fichiers déjà téléchargés sont réutilisés (sauf les communes de GeoAPI, redemandées à chaque fois)
+- Avec `FORCE_DOWNLOAD=1`, un échec laisse l'ancien fichier en place : relancer sans l'option pour l'utiliser
 - Vérifier la connexion internet
+
+### ❌ Chargement annulé (« au moins N attendues »)
+
+- La source a renvoyé beaucoup moins de lignes que d'habitude : les anciennes données sont conservées
+- Vérifier la source, puis relancer avec `make ingest FORCE_DOWNLOAD=1`
+- Les minimums sont dans `ingestion/controles.py`
 
 ### ❌ dbt échoue
 

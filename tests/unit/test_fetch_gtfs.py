@@ -9,7 +9,6 @@ from unittest.mock import MagicMock, patch
 
 import pandas as pd
 import pytest
-import requests
 
 from ingestion.fetch_gtfs import (
     STOPS_COLUMNS,
@@ -28,39 +27,26 @@ def make_zip(files: dict[str, str], path: Path) -> Path:
     return path
 
 
+def faux_engine() -> MagicMock:
+    """Base simulée dont le SELECT COUNT(*) répond un nombre (contrôle #28)."""
+    engine = MagicMock()
+    conn = engine.begin.return_value.__enter__.return_value
+    conn.execute.return_value.scalar_one.return_value = 1
+    return engine
+
+
 # --- download_gtfs ---
 
 
-def test_download_gtfs_retourne_path(tmp_path: Path) -> None:
-    mock_response = MagicMock()
-    mock_response.content = b"fake zip content"
-    mock_response.raise_for_status = MagicMock()
+def test_download_gtfs_utilise_le_zip_en_cache(tmp_path: Path) -> None:
+    """Le GTFS n'est plus retéléchargé à chaque lancement (#27)."""
+    zip_path = make_zip({"stops.txt": "stop_id\n1\n"}, tmp_path / "IDFM-gtfs.zip")
 
-    with patch("ingestion.fetch_gtfs.requests.get", return_value=mock_response):
+    with patch("ingestion.download.requests.get") as mock_get:
         result = download_gtfs("http://fake-url.fr", tmp_path)
 
-    assert isinstance(result, Path)
-    assert result.exists()
-
-
-def test_download_gtfs_sauvegarde_contenu(tmp_path: Path) -> None:
-    mock_response = MagicMock()
-    mock_response.content = b"fake zip content"
-    mock_response.raise_for_status = MagicMock()
-
-    with patch("ingestion.fetch_gtfs.requests.get", return_value=mock_response):
-        result = download_gtfs("http://fake-url.fr", tmp_path)
-
-    assert result.read_bytes() == b"fake zip content"
-
-
-def test_download_gtfs_leve_erreur_si_http_400(tmp_path: Path) -> None:
-    mock_response = MagicMock()
-    mock_response.raise_for_status.side_effect = requests.HTTPError("404")
-
-    with patch("ingestion.fetch_gtfs.requests.get", return_value=mock_response):
-        with pytest.raises(requests.HTTPError):
-            download_gtfs("http://fake-url.fr", tmp_path)
+    mock_get.assert_not_called()
+    assert result == zip_path
 
 
 # --- extract_gtfs ---
@@ -119,10 +105,11 @@ def test_load_to_postgres_appelle_to_sql(tmp_path: Path) -> None:
     csv_content = "stop_id,stop_name,stop_lat,stop_lon\n0001,Test,48.85,2.35\n"
     (tmp_path / "stops.txt").write_text(csv_content)
 
-    mock_engine = MagicMock()
+    mock_engine = faux_engine()
 
     with patch("pandas.DataFrame.to_sql") as mock_to_sql:
-        load_to_postgres(tmp_path, mock_engine)
+        # minimum=0 : le volume n'est pas l'objet de ce test (base simulée)
+        load_to_postgres(tmp_path, mock_engine, minimum=0)
         assert mock_to_sql.called
 
 
@@ -137,7 +124,7 @@ def test_load_to_postgres_ids_gardes_en_string(tmp_path: Path) -> None:
         dataframes_charges.append(self.copy())
 
     with patch.object(pd.DataFrame, "to_sql", capture_to_sql):
-        load_to_postgres(tmp_path, MagicMock())
+        load_to_postgres(tmp_path, faux_engine(), minimum=0)
 
     assert dataframes_charges[0]["stop_id"].iloc[0] == "0001"
 
@@ -166,14 +153,17 @@ def test_load_to_postgres_vide_la_table_sans_la_supprimer(
 ) -> None:
     """TRUNCATE puis ajout : ni DROP, ni référence au schéma staging."""
     (tmp_path / "stops.txt").write_text("stop_id\n1\n")
-    mock_engine = MagicMock()
+    mock_engine = faux_engine()
     mock_conn = mock_engine.begin.return_value.__enter__.return_value
 
     with patch("pandas.DataFrame.to_sql") as mock_to_sql:
-        load_to_postgres(tmp_path, mock_engine)
+        load_to_postgres(tmp_path, mock_engine, minimum=0)
 
     requetes = [str(c.args[0]) for c in mock_conn.execute.call_args_list]
-    assert requetes == ["TRUNCATE TABLE raw.gtfs_stops"]
+    assert requetes == [
+        "TRUNCATE TABLE raw.gtfs_stops",
+        "SELECT COUNT(*) FROM raw.gtfs_stops",
+    ]
     assert mock_to_sql.call_args.kwargs["if_exists"] == "append"
     # Même connexion que le TRUNCATE, donc même transaction (#19)
     assert mock_to_sql.call_args.kwargs["con"] is mock_conn
