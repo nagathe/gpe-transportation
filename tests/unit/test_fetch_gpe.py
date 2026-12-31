@@ -9,11 +9,10 @@ sans appel réseau ni base de données. Les dépendances externes sont mockées.
 import zipfile
 from pathlib import Path
 from typing import Any
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
 
 import geopandas as gpd
 import pytest
-import requests
 from shapely.geometry import Point
 
 from ingestion.fetch_gpe import download_gpe, est_gare_gpe, extract_gpe, parse_gpe
@@ -255,57 +254,17 @@ def test_est_gare_gpe(ligne: object, attendu: bool) -> None:
 
 
 class TestDownloadGpe:
-    def test_retourne_path(self, tmp_path: Path) -> None:
-        """download_gpe doit retourner un Path vers le ZIP sauvegardé."""
-        mock_response = MagicMock()
-        mock_response.content = b"fake zip"
-        mock_response.raise_for_status.return_value = None
-
-        with patch(
-            "ingestion.fetch_gpe.requests.get",
-            return_value=mock_response,
-        ):
-            result = download_gpe("http://fake-url.com/gpe.zip", tmp_path)
-
-        assert isinstance(result, Path)
-        assert result.exists()
-
-    def test_zip_sauvegarde_contenu(self, tmp_path: Path) -> None:
-        """Le contenu du ZIP doit être correctement écrit sur disque."""
-        mock_response = MagicMock()
-        mock_response.content = b"fake zip content"
-        mock_response.raise_for_status.return_value = None
-
-        with patch(
-            "ingestion.fetch_gpe.requests.get",
-            return_value=mock_response,
-        ):
-            result = download_gpe("http://fake-url.com/gpe.zip", tmp_path)
-
-        assert result.read_bytes() == b"fake zip content"
-
-    def test_zip_deja_present_pas_retelecharge(self, tmp_path: Path) -> None:
-        """Si le ZIP existe déjà, il ne doit pas être retéléchargé."""
+    def test_utilise_le_zip_en_cache(self, tmp_path: Path) -> None:
+        """Un ZIP lisible déjà présent n'est pas retéléchargé."""
         zip_path = tmp_path / "gpe_gares.zip"
-        zip_path.write_bytes(b"existing content")
+        with zipfile.ZipFile(zip_path, "w") as z:
+            z.writestr("gpe.shp", b"fake shp")
 
-        with patch("ingestion.fetch_gpe.requests.get") as mock_get:
+        with patch("ingestion.download.requests.get") as mock_get:
             result = download_gpe("http://fake-url.com/gpe.zip", tmp_path)
-            mock_get.assert_not_called()
 
-        assert result.read_bytes() == b"existing content"
-
-    def test_leve_erreur_si_http_400(self, tmp_path: Path) -> None:
-        """download_gpe doit lever HTTPError si le serveur répond en erreur."""
-        mock_response = MagicMock()
-        mock_response.raise_for_status.side_effect = requests.HTTPError("404")
-
-        with patch(
-            "ingestion.fetch_gpe.requests.get",
-            return_value=mock_response,
-        ):
-            with pytest.raises(requests.HTTPError):
-                download_gpe("http://fake-url.com/gpe.zip", tmp_path)
+        mock_get.assert_not_called()
+        assert result == zip_path
 
 
 # ─────────────────────────────────────────────

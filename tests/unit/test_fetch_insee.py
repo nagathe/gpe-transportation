@@ -12,7 +12,6 @@ from unittest.mock import MagicMock, patch
 
 import pandas as pd
 import pytest
-import requests
 
 from ingestion.fetch_insee import (
     COLONNES_SORTIE,
@@ -66,66 +65,17 @@ def write_parquet(df: pd.DataFrame, tmp_path: Path) -> Path:
     return path
 
 
-def mock_http_response(chunks: list[bytes]) -> MagicMock:
-    """Réponse HTTP simulée, utilisable comme gestionnaire de contexte."""
-    response = MagicMock()
-    response.raise_for_status = MagicMock()
-    response.iter_content.return_value = iter(chunks)
-    response.__enter__.return_value = response
-    return response
-
-
 # --- download_insee ---
 
 
-def test_download_insee_ecrit_le_fichier_par_morceaux(tmp_path: Path) -> None:
-    dest = tmp_path / "insee" / "dossier_complet.parquet"
-    response = mock_http_response([b"abc", b"def"])
+def test_download_insee_utilise_le_parquet_en_cache(tmp_path: Path) -> None:
+    dest = write_parquet(make_df_insee(["92012"]), tmp_path)
 
-    with patch("ingestion.fetch_insee.requests.get", return_value=response):
-        result = download_insee("http://fake-url.fr", dest)
-
-    assert result == dest
-    assert dest.read_bytes() == b"abcdef"
-    assert not dest.with_suffix(".parquet.part").exists()  # pas de fichier temporaire
-
-
-def test_download_insee_reutilise_le_fichier_existant(tmp_path: Path) -> None:
-    dest = tmp_path / "dossier_complet.parquet"
-    dest.write_bytes(b"deja la")
-
-    with patch("ingestion.fetch_insee.requests.get") as mock_get:
+    with patch("ingestion.download.requests.get") as mock_get:
         result = download_insee("http://fake-url.fr", dest)
 
     mock_get.assert_not_called()  # une panne du site n'empêche pas de relancer
     assert result == dest
-    assert dest.read_bytes() == b"deja la"
-
-
-def test_download_insee_leve_erreur_http_et_nettoie(tmp_path: Path) -> None:
-    dest = tmp_path / "dossier_complet.parquet"
-    response = mock_http_response([])
-    response.raise_for_status.side_effect = requests.HTTPError("500")
-
-    with patch("ingestion.fetch_insee.requests.get", return_value=response):
-        with pytest.raises(requests.HTTPError):
-            download_insee("http://fake-url.fr", dest)
-
-    assert not dest.exists()
-    assert not list(tmp_path.glob("*.part"))
-
-
-def test_download_insee_leve_erreur_reseau_et_nettoie(tmp_path: Path) -> None:
-    dest = tmp_path / "dossier_complet.parquet"
-
-    with patch(
-        "ingestion.fetch_insee.requests.get",
-        side_effect=requests.ConnectionError("réseau"),
-    ):
-        with pytest.raises(requests.ConnectionError):
-            download_insee("http://fake-url.fr", dest)
-
-    assert not dest.exists()
 
 
 # --- parse_insee ---
@@ -291,7 +241,7 @@ def make_geo_api(centres: bool = True) -> Any:
 
 def test_enrich_with_geo_donne_des_coordonnees_aux_arrondissements() -> None:
     df = pd.DataFrame({"code_commune": ["75101", "75102"]})
-    with patch("ingestion.fetch_insee.requests.get", side_effect=make_geo_api()):
+    with patch("ingestion.download.requests.get", side_effect=make_geo_api()):
         result = enrich_with_geo(df)
     assert result["latitude"].notna().all()
     assert result["longitude"].notna().all()
@@ -302,7 +252,7 @@ def test_enrich_with_geo_donne_des_coordonnees_aux_arrondissements() -> None:
 
 def test_fetch_commune_names_prend_les_noms_des_arrondissements_dans_l_api() -> None:
     with (
-        patch("ingestion.fetch_insee.requests.get", side_effect=make_geo_api()),
+        patch("ingestion.download.requests.get", side_effect=make_geo_api()),
         patch("ingestion.fetch_insee.load_to_postgres") as mock_load,
     ):
         fetch_commune_names(MagicMock())

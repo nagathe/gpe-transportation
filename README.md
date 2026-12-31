@@ -173,7 +173,11 @@ Ou tout en une commande :
 make all
 ```
 
-**⚠️ Note sur l'ingestion :** Les téléchargements externes (INSEE, GTFS, GPE) prennent **environ 10 à 12 minutes** (mesuré : GTFS ≈ 8 min, INSEE ≈ 2 min dont ≈ 100 s de téléchargement), selon la connexion. Le fichier INSEE (Parquet, ≈ 320 Mo) est conservé dans `data/raw/insee/` et réutilisé aux exécutions suivantes. Ne pas interrompre.
+**⚠️ Note sur l'ingestion :** Les téléchargements externes (INSEE, GTFS, GPE) prennent au premier lancement **environ 10 à 12 minutes** (mesuré : GTFS ≈ 8 min, INSEE ≈ 2 min dont ≈ 100 s de téléchargement), selon la connexion. Les trois fichiers téléchargés sont conservés dans `data/raw/` et réutilisés aux exécutions suivantes. Pour avoir des données à jour (le GTFS change souvent) :
+
+```bash
+make ingest FORCE_DOWNLOAD=1
+```
 
 ---
 
@@ -304,8 +308,9 @@ psql -h localhost -U gpe -d gpe -c "SELECT 1"
 
 ### ❌ Ingest échoue (téléchargements bloqués)
 
-- INSEE et GTFS peuvent être temporairement indisponibles
-- Relancer avec `make ingest` après quelques minutes
+- Une panne courte est gérée automatiquement : 4 essais, avec 2, 4 puis 8 s d'attente
+- Si la panne dure, relancer `make ingest` après quelques minutes : les fichiers déjà téléchargés sont réutilisés (sauf les communes de GeoAPI, redemandées à chaque fois)
+- Avec `FORCE_DOWNLOAD=1`, un échec laisse l'ancien fichier en place : relancer sans l'option pour l'utiliser
 - Vérifier la connexion internet
 
 ### ❌ dbt échoue

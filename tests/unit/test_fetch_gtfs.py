@@ -9,7 +9,6 @@ from unittest.mock import MagicMock, patch
 
 import pandas as pd
 import pytest
-import requests
 
 from ingestion.fetch_gtfs import (
     STOPS_COLUMNS,
@@ -31,36 +30,15 @@ def make_zip(files: dict[str, str], path: Path) -> Path:
 # --- download_gtfs ---
 
 
-def test_download_gtfs_retourne_path(tmp_path: Path) -> None:
-    mock_response = MagicMock()
-    mock_response.content = b"fake zip content"
-    mock_response.raise_for_status = MagicMock()
+def test_download_gtfs_utilise_le_zip_en_cache(tmp_path: Path) -> None:
+    """Le GTFS n'est plus retéléchargé à chaque lancement (#27)."""
+    zip_path = make_zip({"stops.txt": "stop_id\n1\n"}, tmp_path / "IDFM-gtfs.zip")
 
-    with patch("ingestion.fetch_gtfs.requests.get", return_value=mock_response):
+    with patch("ingestion.download.requests.get") as mock_get:
         result = download_gtfs("http://fake-url.fr", tmp_path)
 
-    assert isinstance(result, Path)
-    assert result.exists()
-
-
-def test_download_gtfs_sauvegarde_contenu(tmp_path: Path) -> None:
-    mock_response = MagicMock()
-    mock_response.content = b"fake zip content"
-    mock_response.raise_for_status = MagicMock()
-
-    with patch("ingestion.fetch_gtfs.requests.get", return_value=mock_response):
-        result = download_gtfs("http://fake-url.fr", tmp_path)
-
-    assert result.read_bytes() == b"fake zip content"
-
-
-def test_download_gtfs_leve_erreur_si_http_400(tmp_path: Path) -> None:
-    mock_response = MagicMock()
-    mock_response.raise_for_status.side_effect = requests.HTTPError("404")
-
-    with patch("ingestion.fetch_gtfs.requests.get", return_value=mock_response):
-        with pytest.raises(requests.HTTPError):
-            download_gtfs("http://fake-url.fr", tmp_path)
+    mock_get.assert_not_called()
+    assert result == zip_path
 
 
 # --- extract_gtfs ---

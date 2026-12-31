@@ -9,11 +9,11 @@ import zipfile
 from pathlib import Path
 
 import pandas as pd
-import requests
 from dotenv import load_dotenv
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import Engine
 
+from ingestion.download import download_file, verifier_zip
 from ingestion.paths import DATA_DIR
 
 load_dotenv()
@@ -47,33 +47,16 @@ STOPS_COLUMNS = [
 
 
 def download_gtfs(url: str, dest_dir: Path) -> Path:
-    """Télécharge le ZIP GTFS et le sauvegarde localement.
+    """Télécharge le ZIP GTFS (cache et essais : voir download.py).
 
     Args:
         url: URL du fichier ZIP GTFS.
         dest_dir: Répertoire de destination.
 
     Returns:
-        Chemin vers le fichier ZIP téléchargé.
+        Chemin vers le fichier ZIP.
     """
-    dest_dir.mkdir(parents=True, exist_ok=True)
-    zip_path = dest_dir / "IDFM-gtfs.zip"
-
-    logger.info("Téléchargement du GTFS depuis %s", url)
-    try:
-        response = requests.get(url, timeout=120)
-        response.raise_for_status()
-    except requests.HTTPError as e:
-        logger.error("Échec du téléchargement GTFS : %s", e)
-        raise
-    except requests.ConnectionError as e:
-        logger.error("Erreur réseau GTFS : %s", e)
-        raise
-
-    zip_path.write_bytes(response.content)
-    size_mb = zip_path.stat().st_size / 1e6
-    logger.info("Fichier sauvegardé : %s (%.1f MB)", zip_path, size_mb)
-    return zip_path
+    return download_file(url, dest_dir / "IDFM-gtfs.zip", verifier_zip, timeout=120)
 
 
 def extract_gtfs(zip_path: Path, dest_dir: Path) -> None:

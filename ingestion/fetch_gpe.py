@@ -11,11 +11,11 @@ import zipfile
 from pathlib import Path
 
 import geopandas as gpd
-import requests
 from dotenv import load_dotenv
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import Engine
 
+from ingestion.download import download_file, verifier_zip
 from ingestion.paths import DATA_DIR
 
 load_dotenv()
@@ -66,30 +66,16 @@ def est_gare_gpe(ligne: object) -> bool:
 
 
 def download_gpe(url: str, dest_dir: Path) -> Path:
-    """Télécharge le ZIP des gares GPE et le sauvegarde sur disque.
+    """Télécharge le ZIP des gares GPE (cache et essais : voir download.py).
 
     Args:
         url: URL du fichier ZIP sur data.gouv.fr.
         dest_dir: Dossier de destination.
 
     Returns:
-        Chemin vers le ZIP téléchargé.
+        Chemin vers le ZIP.
     """
-    dest_dir.mkdir(parents=True, exist_ok=True)
-    zip_path = dest_dir / "gpe_gares.zip"
-
-    if zip_path.exists():
-        logger.info("ZIP déjà présent, téléchargement ignoré : %s", zip_path)
-        return zip_path
-
-    logger.info("Téléchargement GPE depuis %s", url)
-    response = requests.get(url, timeout=60)
-    response.raise_for_status()
-
-    zip_path.write_bytes(response.content)
-    size_mb = zip_path.stat().st_size / 1e6
-    logger.info("ZIP sauvegardé : %s (%.1f Mo)", zip_path, size_mb)
-    return zip_path
+    return download_file(url, dest_dir / "gpe_gares.zip", verifier_zip, timeout=60)
 
 
 def extract_gpe(zip_path: Path) -> Path:

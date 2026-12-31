@@ -10,11 +10,11 @@ from typing import Any
 
 import pandas as pd
 import pyarrow.parquet as pq
-import requests
 from dotenv import load_dotenv
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import Engine
 
+from ingestion.download import download_file, get_json, verifier_parquet
 from ingestion.paths import DATA_DIR
 
 load_dotenv()
@@ -27,7 +27,6 @@ INSEE_URL = (
     "https://www.insee.fr/fr/statistiques/fichier/5359146/dossier_complet.parquet"
 )
 INSEE_PATH = DATA_DIR / "raw" / "insee" / "dossier_complet.parquet"
-CHUNK_SIZE = 1024 * 1024  # 1 Mo
 
 DEPTS_IDF = {"75", "77", "78", "91", "92", "93", "94", "95"}
 
@@ -79,12 +78,7 @@ COMMUNES_REMPLACEES = {"75056": "751"}
 def download_insee(
     url: str = INSEE_URL, dest: Path = INSEE_PATH, timeout: int = 120
 ) -> Path:
-    """
-    Télécharge le fichier INSEE (Parquet) sur disque, par morceaux.
-
-    Si le fichier est déjà présent, il est réutilisé : une panne du site
-    n'empêche pas de relancer le pipeline. Le téléchargement passe par un
-    fichier temporaire pour ne jamais laisser un fichier incomplet.
+    """Télécharge le fichier INSEE (cache et essais : voir download.py).
 
     Args:
         url: URL du fichier Parquet INSEE.
@@ -92,38 +86,9 @@ def download_insee(
         timeout: Timeout HTTP en secondes.
 
     Returns:
-        Path vers le fichier téléchargé.
-
-    Raises:
-        requests.HTTPError: Si la réponse HTTP est une erreur.
+        Chemin vers le fichier.
     """
-    if dest.exists():
-        logger.info("Fichier déjà présent, téléchargement ignoré : %s", dest)
-        return dest
-
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    tmp_path = dest.with_suffix(dest.suffix + ".part")
-    logger.info("Téléchargement INSEE depuis %s", url)
-    try:
-        with requests.get(url, stream=True, timeout=timeout) as response:
-            response.raise_for_status()
-            with tmp_path.open("wb") as f:
-                for chunk in response.iter_content(chunk_size=CHUNK_SIZE):
-                    f.write(chunk)
-    except requests.HTTPError as e:
-        logger.error("Échec du téléchargement INSEE : %s", e)
-        tmp_path.unlink(missing_ok=True)
-        raise
-    except requests.ConnectionError as e:
-        logger.error("Erreur réseau INSEE : %s", e)
-        tmp_path.unlink(missing_ok=True)
-        raise
-
-    tmp_path.rename(dest)
-    logger.info(
-        "Téléchargement terminé : %s (%.1f Mo)", dest, dest.stat().st_size / 1e6
-    )
-    return dest
+    return download_file(url, dest, verifier_parquet, timeout=timeout)
 
 
 def parse_insee(parquet_path: Path) -> pd.DataFrame:
@@ -225,9 +190,7 @@ def _fetch_geo_data(fields: str) -> list[dict[str, Any]]:
     rows = []
     for dept in DEPTS_IDF:
         url = GEO_API_DEPT_URL.format(dept=dept, fields=fields)
-        response = requests.get(url, timeout=60)
-        response.raise_for_status()
-        data = response.json()
+        data = get_json(url)
         rows.extend(data)
         logger.info(
             "Département %s : %d communes récupérées",
@@ -236,9 +199,7 @@ def _fetch_geo_data(fields: str) -> list[dict[str, Any]]:
         )
     for dept in sorted(DEPTS_AVEC_ARRONDISSEMENTS):
         url = GEO_API_ARR_URL.format(dept=dept, fields=fields)
-        response = requests.get(url, timeout=60)
-        response.raise_for_status()
-        data = response.json()
+        data = get_json(url)
         rows.extend(data)
         logger.info("Département %s : %d arrondissements récupérés", dept, len(data))
     return rows
@@ -324,7 +285,7 @@ def fetch_commune_names(engine: Engine) -> None:
         engine: Connexion SQLAlchemy.
 
     Raises:
-        requests.HTTPError: Si l'appel API échoue.
+        requests.RequestException: Si l'API reste en panne après les essais.
     """
     logger.info("Téléchargement noms communes depuis GeoAPI (par département)")
 
@@ -356,8 +317,8 @@ def main(database_url: str) -> None:
     with engine.begin() as conn:
         conn.execute(text("CREATE SCHEMA IF NOT EXISTS raw"))
 
-    zip_path = download_insee()
-    df = parse_insee(zip_path)
+    parquet_path = download_insee()
+    df = parse_insee(parquet_path)
     df = enrich_with_geo(df)
     load_to_postgres(df, "insee_communes", engine)
     fetch_commune_names(engine)
