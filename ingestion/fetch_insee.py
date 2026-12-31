@@ -15,6 +15,8 @@ from dotenv import load_dotenv
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import Engine
 
+from ingestion.paths import DATA_DIR
+
 load_dotenv()
 
 logger = logging.getLogger(__name__)
@@ -24,7 +26,7 @@ logger = logging.getLogger(__name__)
 INSEE_URL = (
     "https://www.insee.fr/fr/statistiques/fichier/5359146/dossier_complet.parquet"
 )
-INSEE_PATH = Path("data/raw/insee/dossier_complet.parquet")
+INSEE_PATH = DATA_DIR / "raw" / "insee" / "dossier_complet.parquet"
 CHUNK_SIZE = 1024 * 1024  # 1 Mo
 
 DEPTS_IDF = {"75", "77", "78", "91", "92", "93", "94", "95"}
@@ -349,7 +351,6 @@ def main(database_url: str) -> None:
     """
     logger.info("=== Début ingestion INSEE ===")
 
-    os.makedirs("data/raw/insee", exist_ok=True)
     engine = create_engine(database_url)
 
     with engine.begin() as conn:

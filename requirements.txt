@@ -1,3 +1,6 @@
+# === Projet (paquet ingestion, mode éditable ; lancer pip depuis la racine) ===
+-e .
+
 # === Base de données ===
 psycopg2-binary==2.9.9        # driver PostgreSQL pour Python
 #sqlalchemy==1.4.52            # ORM et connexion base de données
