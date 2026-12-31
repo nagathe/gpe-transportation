@@ -16,6 +16,8 @@ from dotenv import load_dotenv
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import Engine
 
+from ingestion.paths import DATA_DIR
+
 load_dotenv()
 
 logging.basicConfig(
@@ -34,7 +36,7 @@ GPE_GARES_URL = (
     "20161219-110430/GPE_GARE_LOCALISATION.zip"
 )
 
-GPE_DATA_DIR = Path(__file__).parent.parent / "data" / "raw" / "gpe"
+GPE_DATA_DIR = DATA_DIR / "raw" / "gpe"
 
 # Lignes du Grand Paris Express (hors prolongements RER existants)
 LIGNES_GPE = {"L15", "L16", "L17", "L18"}

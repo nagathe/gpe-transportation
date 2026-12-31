@@ -14,13 +14,15 @@ from dotenv import load_dotenv
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import Engine
 
+from ingestion.paths import DATA_DIR
+
 load_dotenv()
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 GTFS_URL = "https://eu.ftp.opendatasoft.com/stif/GTFS/IDFM-gtfs.zip"
-RAW_DIR = Path("data/raw/gtfs")
+RAW_DIR = DATA_DIR / "raw" / "gtfs"
 
 # Seul stops.txt est utilisé par dbt (stg_gtfs_stops). routes, trips et
 # stop_times (~740 Mo décompressés, dont 695 Mo pour stop_times) ne sont pas

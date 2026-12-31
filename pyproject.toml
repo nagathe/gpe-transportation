@@ -1,3 +1,16 @@
+# Projet installable (pip install -e .) : les scripts peuvent importer le paquet
+# ingestion quel que soit le dossier de lancement (#25).
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "gpe-transportation"
+version = "0.1.0"
+
+[tool.setuptools]
+packages = ["ingestion"]
+
 [tool.black]
 line-length = 88
 target-version = ["py311"]
