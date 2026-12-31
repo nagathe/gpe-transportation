@@ -21,7 +21,7 @@ DBT_DIR := dbt
 	check-db-url check-db db-init \
 	ingest ingest-gtfs ingest-insee ingest-gpe \
 	dbt-run dbt-test dbt-build \
-	test test-unit test-integration \
+	test test-unit test-integration coverage \
 	lint format typecheck all
 
 help:
@@ -39,6 +39,7 @@ help:
 	@printf "  make test-unit         Exécute les tests unitaires\n"
 	@printf "  make test-integration  Exécute les tests d'intégration\n"
 	@printf "  make test              Exécute toute la suite pytest\n"
+	@printf "  make coverage          Tests unitaires + couverture (80 %% minimum)\n"
 	@printf "  make lint              Vérifie black, isort et flake8\n"
 	@printf "  make format            Formate le code Python\n"
 	@printf "  make typecheck         Exécute mypy\n"
@@ -97,6 +98,11 @@ test-unit:
 
 test-integration:
 	pytest tests/integration/
+
+# Couverture = part du code de ingestion/ exécutée par les tests unitaires.
+# --cov-fail-under : échec sous 80 % (#41)
+coverage:
+	pytest tests/unit/ -v --cov=ingestion --cov-report=term-missing --cov-fail-under=80
 
 lint:
 	black --check .

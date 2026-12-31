@@ -35,9 +35,9 @@ jobs:
       - name: typecheck (mypy)
         run: make typecheck
 
-      # Lance les tests unitaires
-      - name: pytest (unit)
-        run: pytest tests/unit/ -v
+      # Lance les tests unitaires ; échoue si la couverture passe sous 80 %
+      - name: pytest (unit + couverture)
+        run: make coverage
 
   # Modèles dbt et tests d'intégration, sans aucun téléchargement externe :
   # les tables raw sont remplies par un petit jeu de données fictives
