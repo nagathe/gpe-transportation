@@ -28,6 +28,8 @@ numpy==1.26.4                 # contrainte de compatibilité (pandas 2.2.0, shap
 python-dotenv==1.2.2          # charger variables d'env depuis .env
 
 # === Qualité du code ===
+# black 26 (qui corrige des failles) exige pathspec>=1.0, mais dbt-core 1.8.1
+# exige pathspec<0.13 : à monter en même temps que dbt (#53)
 black==24.3.0                 # formatage automatique du code
 flake8==7.0.0                 # linting (détection d'erreurs de style)
 isort==5.13.2                 # tri automatique des imports
@@ -36,6 +38,6 @@ types-requests==2.33.0.20260518  # types de requests pour mypy (sinon make typec
 pre-commit==3.7.0             # hooks git automatiques avant chaque commit
 
 # === Tests ===
-pytest==8.1.1                 # framework de tests
+pytest==9.0.3                 # framework de tests
 pytest-cov==5.0.0             # mesure de la couverture de tests
-pytest-postgresql>=5.0.0
+pytest-postgresql==7.0.2      # base PostgreSQL temporaire pour les tests d'intégration
