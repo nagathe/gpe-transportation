@@ -163,12 +163,14 @@ def load_to_postgres(dest_dir: Path, engine: Engine) -> None:
     logger.info("Chargement terminé")
 
 
-def main() -> None:
-    """Point d'entrée principal du script d'ingestion GTFS."""
-    logger.info("=== Début ingestion GTFS ===")
+def main(database_url: str) -> None:
+    """Point d'entrée principal du script d'ingestion GTFS.
 
-    db_url = os.environ["DATABASE_URL"]
-    engine = create_engine(db_url)
+    Args:
+        database_url: URL de connexion PostgreSQL (format SQLAlchemy).
+    """
+    logger.info("=== Début ingestion GTFS ===")
+    engine = create_engine(database_url)
 
     zip_path = download_gtfs(GTFS_URL, RAW_DIR)
     extract_gtfs(zip_path, RAW_DIR)
@@ -177,5 +179,7 @@ def main() -> None:
     logger.info("=== Ingestion GTFS terminée ===")
 
 
+# Exécuté seulement quand on lance ce fichier, pas quand on l'importe
+# (les tests importent main et lui passent leur propre URL).
 if __name__ == "__main__":
-    main()
+    main(os.environ["DATABASE_URL"])
