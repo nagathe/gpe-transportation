@@ -15,6 +15,7 @@ from dotenv import load_dotenv
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import Engine
 
+from ingestion.controles import MINIMUMS, verifier_volume
 from ingestion.download import download_file, verifier_zip
 from ingestion.paths import DATA_DIR
 
@@ -142,7 +143,9 @@ def parse_gpe(extract_dir: Path) -> gpd.GeoDataFrame:
     return gdf[cols]
 
 
-def load_to_postgres(gdf: gpd.GeoDataFrame, engine: Engine) -> None:
+def load_to_postgres(
+    gdf: gpd.GeoDataFrame, engine: Engine, minimum: int = MINIMUMS["gpe_gares"]
+) -> None:
     """Charge le GeoDataFrame en base dans raw.gpe_gares.
     Utilise TRUNCATE + INSERT pour préserver les vues dépendantes.
     Le chargement est atomique : en cas d'échec, les anciennes données
@@ -151,6 +154,10 @@ def load_to_postgres(gdf: gpd.GeoDataFrame, engine: Engine) -> None:
     Args:
         gdf: GeoDataFrame des gares GPE nettoyé.
         engine: Connexion SQLAlchemy vers PostgreSQL/PostGIS.
+        minimum: Nombre de gares en dessous duquel le chargement est annulé.
+
+    Raises:
+        VolumeAnormalError: Si trop peu de gares sont chargées.
     """
     logger.info("Chargement de %d gares dans raw.gpe_gares", len(gdf))
     # Une seule transaction : en cas d'échec, PostgreSQL annule aussi
@@ -166,6 +173,7 @@ def load_to_postgres(gdf: gpd.GeoDataFrame, engine: Engine) -> None:
             if_exists="append" if exists else "replace",
             index=False,
         )
+        verifier_volume(conn, "gpe_gares", minimum)
 
     logger.info("Chargement terminé")
 

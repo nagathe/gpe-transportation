@@ -13,6 +13,7 @@ from dotenv import load_dotenv
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import Engine
 
+from ingestion.controles import MINIMUMS, verifier_volume
 from ingestion.download import download_file, verifier_zip
 from ingestion.paths import DATA_DIR
 
@@ -105,7 +106,9 @@ def prepare_stops(filepath: Path) -> pd.DataFrame:
     return df
 
 
-def load_to_postgres(dest_dir: Path, engine: Engine) -> None:
+def load_to_postgres(
+    dest_dir: Path, engine: Engine, minimum: int = MINIMUMS["gtfs_stops"]
+) -> None:
     """Charge stops.txt dans raw.gtfs_stops (TRUNCATE + INSERT).
 
     La table n'est jamais supprimée : elle garde sa clé primaire et ses
@@ -116,10 +119,12 @@ def load_to_postgres(dest_dir: Path, engine: Engine) -> None:
     Args:
         dest_dir: Répertoire contenant stops.txt.
         engine: Connexion SQLAlchemy vers PostgreSQL.
+        minimum: Nombre d'arrêts en dessous duquel le chargement est annulé.
 
     Raises:
         FileNotFoundError: Si stops.txt est absent.
         RuntimeError: Si raw.gtfs_stops n'existe pas (make db-init).
+        VolumeAnormalError: Si trop peu d'arrêts sont chargés.
     """
     filepath = dest_dir / "stops.txt"
     if not filepath.exists():
@@ -143,6 +148,7 @@ def load_to_postgres(dest_dir: Path, engine: Engine) -> None:
             if_exists="append",
             index=False,
         )
+        verifier_volume(conn, "gtfs_stops", minimum)
     logger.info("Chargement terminé")
 
 

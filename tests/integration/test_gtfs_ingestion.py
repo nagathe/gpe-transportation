@@ -11,6 +11,7 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.engine import Engine
 
+from ingestion.controles import VolumeAnormalError
 from ingestion.fetch_gtfs import STOPS_COLUMNS, load_to_postgres
 
 # En-tête réel du stops.txt d'IDFM (15 colonnes, dont 5 hors DDL)
@@ -39,7 +40,7 @@ def stops_charges(test_engine: Engine, tmp_path: Path) -> Engine:
             "48.82150600684166,1,,0,IDFM:70623,,,2,,",
         ],
     )
-    load_to_postgres(tmp_path, test_engine)
+    load_to_postgres(tmp_path, test_engine, minimum=1)
     return test_engine
 
 
@@ -51,7 +52,7 @@ def test_charge_toutes_les_lignes(stops_charges: Engine) -> None:
 
 
 def test_colonnes_du_ddl_uniquement(stops_charges: Engine) -> None:
-    """La table garde les 10 colonnes de init.sql (pas zone_id, etc.)."""
+    """La table garde les colonnes de init.sql (pas zone_id, etc.)."""
     with stops_charges.connect() as conn:
         colonnes = conn.execute(
             text(
@@ -60,7 +61,7 @@ def test_colonnes_du_ddl_uniquement(stops_charges: Engine) -> None:
                 "ORDER BY ordinal_position"
             )
         ).scalars()
-        assert list(colonnes) == STOPS_COLUMNS
+        assert list(colonnes) == [*STOPS_COLUMNS, "loaded_at"]
 
 
 def test_cle_primaire_conservee(stops_charges: Engine) -> None:
@@ -112,7 +113,7 @@ def test_rechargement_remplace_les_donnees(
     nouveau_dossier.mkdir()
     ecrire_stops(nouveau_dossier, ["STOP_999,,Nouvelle Gare,,2.1,48.7,,,,,,,,,"])
 
-    load_to_postgres(nouveau_dossier, stops_charges)
+    load_to_postgres(nouveau_dossier, stops_charges, minimum=1)
 
     with stops_charges.connect() as conn:
         ids = conn.execute(text("SELECT stop_id FROM raw.gtfs_stops"))
@@ -130,23 +131,29 @@ def test_vue_dependante_survit_au_rechargement(
             )
         )
 
-    load_to_postgres(tmp_path, stops_charges)
+    load_to_postgres(tmp_path, stops_charges, minimum=1)
 
     with stops_charges.connect() as conn:
         requete = text("SELECT COUNT(*) FROM staging.vue_test")
         assert conn.execute(requete).scalar() == 2
 
 
-def test_fichier_sans_arret_vide_la_table(
-    stops_charges: Engine, tmp_path: Path
-) -> None:
-    """Un stops.txt sans ligne charge zéro arrêt, sans erreur."""
+def test_fichier_sans_arret_est_refuse(stops_charges: Engine, tmp_path: Path) -> None:
+    """Un stops.txt vide annule le chargement : les 2 arrêts restent (#28)."""
     dossier_vide = tmp_path / "vide"
     dossier_vide.mkdir()
     ecrire_stops(dossier_vide, [])
 
-    load_to_postgres(dossier_vide, stops_charges)
+    with pytest.raises(VolumeAnormalError, match="0 lignes"):
+        load_to_postgres(dossier_vide, stops_charges, minimum=1)
 
     with stops_charges.connect() as conn:
         requete = text("SELECT COUNT(*) FROM raw.gtfs_stops")
-        assert conn.execute(requete).scalar() == 0
+        assert conn.execute(requete).scalar() == 2
+
+
+def test_loaded_at_est_rempli(stops_charges: Engine) -> None:
+    """PostgreSQL date chaque ligne chargée."""
+    with stops_charges.connect() as conn:
+        requete = text("SELECT COUNT(loaded_at) FROM raw.gtfs_stops")
+        assert conn.execute(requete).scalar() == 2

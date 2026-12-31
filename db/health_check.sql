@@ -136,3 +136,12 @@ SELECT quartile_revenu,
 FROM mart.precarite_vs_mobilite
 GROUP BY quartile_revenu
 ORDER BY quartile_revenu;
+
+-- ============================================
+-- FRAÎCHEUR : date du dernier chargement (#28)
+-- ============================================
+
+SELECT 'raw.gtfs_stops' AS table_name, MAX(loaded_at) FROM raw.gtfs_stops     UNION ALL
+SELECT 'raw.insee_communes',           MAX(loaded_at) FROM raw.insee_communes UNION ALL
+SELECT 'raw.commune_names',            MAX(loaded_at) FROM raw.commune_names  UNION ALL
+SELECT 'raw.gpe_gares',                MAX(loaded_at) FROM raw.gpe_gares;

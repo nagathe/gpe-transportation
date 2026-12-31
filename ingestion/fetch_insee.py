@@ -14,6 +14,7 @@ from dotenv import load_dotenv
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import Engine
 
+from ingestion.controles import MINIMUMS, verifier_volume
 from ingestion.download import download_file, get_json, verifier_parquet
 from ingestion.paths import DATA_DIR
 
@@ -240,7 +241,9 @@ def enrich_with_geo(df: pd.DataFrame) -> pd.DataFrame:
     return df_enriched
 
 
-def load_to_postgres(df: pd.DataFrame, table: str, engine: Engine) -> None:
+def load_to_postgres(
+    df: pd.DataFrame, table: str, engine: Engine, minimum: int | None = None
+) -> None:
     """
     Charge un DataFrame dans PostgreSQL (schéma raw).
     Utilise TRUNCATE + INSERT pour préserver les vues dépendantes.
@@ -251,7 +254,14 @@ def load_to_postgres(df: pd.DataFrame, table: str, engine: Engine) -> None:
         df: DataFrame à charger.
         table: Nom de la table cible.
         engine: Connexion SQLAlchemy.
+        minimum: Nombre de lignes en dessous duquel le chargement est annulé
+            (par défaut, celui de MINIMUMS pour cette table).
+
+    Raises:
+        VolumeAnormalError: Si trop peu de lignes sont chargées.
     """
+    if minimum is None:
+        minimum = MINIMUMS[table]
     logger.info("Chargement de %d lignes dans raw.%s", len(df), table)
     try:
         # Une seule transaction : en cas d'échec, PostgreSQL annule aussi
@@ -268,6 +278,7 @@ def load_to_postgres(df: pd.DataFrame, table: str, engine: Engine) -> None:
                 if_exists="append" if exists else "replace",
                 index=False,
             )
+            verifier_volume(conn, table, minimum)
 
         logger.info("Chargement terminé pour raw.%s", table)
     except Exception as e:

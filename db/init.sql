@@ -67,3 +67,18 @@ CREATE INDEX IF NOT EXISTS idx_gpe_gares_ligne_gpe
     ON raw.gpe_gares (ligne_gpe);
 
 -- Les géométries analytiques GTFS sont construites dans dbt/models/staging.
+
+-- ===== DATE DE CHARGEMENT (#28) =====
+-- loaded_at : moment où la ligne a été chargée, rempli par PostgreSQL.
+-- ALTER TABLE et non une colonne dans CREATE TABLE : « IF NOT EXISTS » ne
+-- modifie pas une table déjà créée. La colonne est d'abord ajoutée SANS valeur
+-- par défaut : les lignes déjà en base restent vides (date inconnue) au lieu de
+-- recevoir une date fausse.
+ALTER TABLE raw.gtfs_stops ADD COLUMN IF NOT EXISTS loaded_at TIMESTAMPTZ;
+ALTER TABLE raw.gtfs_stops ALTER COLUMN loaded_at SET DEFAULT now();
+ALTER TABLE raw.insee_communes ADD COLUMN IF NOT EXISTS loaded_at TIMESTAMPTZ;
+ALTER TABLE raw.insee_communes ALTER COLUMN loaded_at SET DEFAULT now();
+ALTER TABLE raw.commune_names ADD COLUMN IF NOT EXISTS loaded_at TIMESTAMPTZ;
+ALTER TABLE raw.commune_names ALTER COLUMN loaded_at SET DEFAULT now();
+ALTER TABLE raw.gpe_gares ADD COLUMN IF NOT EXISTS loaded_at TIMESTAMPTZ;
+ALTER TABLE raw.gpe_gares ALTER COLUMN loaded_at SET DEFAULT now();
