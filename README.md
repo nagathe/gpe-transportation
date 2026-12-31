@@ -85,6 +85,7 @@ Les autres valeurs (POSTGRES_USER, POSTGRES_DB, GRAFANA_ADMIN_USER) peuvent rest
 ```bash
 python -m venv .venv
 source .venv/bin/activate
+pip install --upgrade pip setuptools   # versions à jour (failles corrigées)
 pip install -r requirements.txt
 pre-commit install
 ```
