@@ -9,12 +9,13 @@ sans appel réseau ni base de données. Les dépendances externes sont mockées.
 import zipfile
 from pathlib import Path
 from typing import Any
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import geopandas as gpd
 import pytest
 from shapely.geometry import Point
 
+from ingestion import fetch_gpe
 from ingestion.fetch_gpe import download_gpe, est_gare_gpe, extract_gpe, parse_gpe
 
 # ─────────────────────────────────────────────
@@ -293,3 +294,59 @@ class TestExtractGpe:
         extract_dir = extract_gpe(zip_path)
         assert (extract_dir / "gpe.shp").exists()
         assert (extract_dir / "gpe.dbf").exists()
+
+
+# ─────────────────────────────────────────────
+# Reprojection et enchaînement (#41)
+# ─────────────────────────────────────────────
+
+
+def test_reprojette_les_coordonnees_en_wgs84(tmp_path: Path) -> None:
+    """Le vrai shapefile est en EPSG:3949 (mètres) : il faut des degrés en sortie."""
+    # Deux points : avec un seul, pyproj affiche un avertissement de dépréciation
+    attendus = [Point(2.3536, 48.9236), Point(2.6478, 48.8402)]
+    # On fabrique un fichier en 3949 à partir de points connus en degrés
+    en_3949 = gpd.GeoSeries(attendus, crs="EPSG:4326").to_crs(epsg=3949)
+    assert en_3949.iloc[0].x > 1000  # bien en mètres, pas en degrés
+    gpd.GeoDataFrame(
+        {
+            "LIBELLE": ["Pleyel", "Noisy"],
+            "LIGNE": ["L15", "L16"],
+            "CONNEX": ["Oui", "Non"],
+            "producteur": ["SGP", "SGP"],
+        },
+        geometry=en_3949,
+    ).to_file(tmp_path / "gpe.shp")
+
+    result = parse_gpe(tmp_path)
+
+    assert result.crs.to_epsg() == 4326
+    for obtenu, attendu in zip(result.geometry, attendus, strict=True):
+        assert obtenu.x == pytest.approx(attendu.x, abs=1e-6)
+        assert obtenu.y == pytest.approx(attendu.y, abs=1e-6)
+
+
+def test_main_enchaine_les_etapes_dans_l_ordre() -> None:
+    """Télécharger, extraire, lire, puis charger : chaque étape reçoit la précédente."""
+    # Un seul faux objet « etapes » : il note tous les appels dans l'ordre
+    etapes = MagicMock()
+    with (
+        patch.object(fetch_gpe, "create_engine", etapes.create_engine),
+        patch.object(fetch_gpe, "download_gpe", etapes.download),
+        patch.object(fetch_gpe, "extract_gpe", etapes.extract),
+        patch.object(fetch_gpe, "parse_gpe", etapes.parse),
+        patch.object(fetch_gpe, "load_to_postgres", etapes.load),
+    ):
+        fetch_gpe.main("postgresql://exemple/base")
+
+    assert [appel[0] for appel in etapes.mock_calls] == [
+        "create_engine",
+        "download",
+        "extract",
+        "parse",
+        "load",
+    ]
+    etapes.extract.assert_called_once_with(etapes.download.return_value)
+    etapes.load.assert_called_once_with(
+        etapes.parse.return_value, etapes.create_engine.return_value
+    )

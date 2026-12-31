@@ -13,6 +13,7 @@ from unittest.mock import MagicMock, patch
 import pandas as pd
 import pytest
 
+from ingestion import fetch_insee
 from ingestion.fetch_insee import (
     COLONNES_SORTIE,
     MESURES_INSEE,
@@ -259,3 +260,49 @@ def test_fetch_commune_names_prend_les_noms_des_arrondissements_dans_l_api() -> 
     noms = mock_load.call_args.args[0]
     arr = noms[noms["code_commune"] == "75102"]
     assert list(arr["nom_commune"]) == ["Paris 2e Arrondissement"]  # une seule fois
+
+
+def test_enrich_with_geo_garde_une_commune_sans_coordonnees() -> None:
+    """Une commune sans « centre » reste dans le résultat, coordonnées vides."""
+    df = pd.DataFrame({"code_commune": ["75101", "92012"]})
+    reponses = [
+        {"code": "75101", "centre": {"coordinates": [2.3359, 48.862]}},
+        {"code": "92012"},  # GeoAPI n'a pas renvoyé de centre
+    ]
+    with patch("ingestion.fetch_insee._fetch_geo_data", return_value=reponses):
+        result = enrich_with_geo(df)
+
+    assert list(result["code_commune"]) == ["75101", "92012"]
+    assert pd.isna(result.iloc[1]["latitude"])
+    assert pd.isna(result.iloc[1]["longitude"])
+
+
+# --- main (#41) ---
+
+
+def test_main_enchaine_les_etapes_dans_l_ordre() -> None:
+    """Les communes sont lues, enrichies, chargées, puis leurs noms."""
+    # Un seul faux objet « etapes » : il note tous les appels dans l'ordre
+    etapes = MagicMock()
+    with (
+        patch.object(fetch_insee, "create_engine"),
+        patch.object(fetch_insee, "download_insee", etapes.download),
+        patch.object(fetch_insee, "parse_insee", etapes.parse),
+        patch.object(fetch_insee, "enrich_with_geo", etapes.enrich),
+        patch.object(fetch_insee, "load_to_postgres", etapes.load),
+        patch.object(fetch_insee, "fetch_commune_names", etapes.noms),
+    ):
+        fetch_insee.main("postgresql://exemple/base")
+
+    assert [appel[0] for appel in etapes.mock_calls] == [
+        "download",
+        "parse",
+        "enrich",
+        "load",
+        "noms",
+    ]
+    # La table chargée est bien le résultat de l'enrichissement
+    assert etapes.load.call_args.args[:2] == (
+        etapes.enrich.return_value,
+        "insee_communes",
+    )

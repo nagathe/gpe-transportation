@@ -6,6 +6,8 @@ __pycache__/
 *.pyc
 .venv/
 *.egg-info/
+# Mesure de couverture des tests (make coverage)
+.coverage
 
 # dbt
 dbt/target/

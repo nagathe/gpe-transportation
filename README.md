@@ -187,6 +187,7 @@ make ingest FORCE_DOWNLOAD=1
 make test              # Tous les tests
 make test-unit         # Tests unitaires uniquement
 make test-integration  # Tests d'intégration uniquement
+make coverage          # Tests unitaires + couverture (échec sous 80 %)
 ```
 
 ---
@@ -251,7 +252,7 @@ Les hooks pre-commit s'exécutent automatiquement à chaque `git commit`.
 | **black** | Formatage du code | Vérifie que le code suit les règles de style |
 | **isort** | Tri des imports | Organise les imports automatiquement |
 | **mypy** | Typage statique | Détecte les erreurs de types |
-| **pytest (unit)** | Tests unitaires | Valide les transformations, parsing, etc. |
+| **pytest (unit + couverture)** | Tests unitaires, couverture de `ingestion/` ≥ 80 % | Valide les transformations, parsing, etc. |
 
 ### Tests d'intégration
 
