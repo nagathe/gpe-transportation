@@ -17,9 +17,14 @@ shapely==2.0.3                # manipulation de géométries (dépendance geopan
 pyarrow==24.0.0               # lecture du Parquet INSEE (dépendance directe)
 
 # === Transformation ===
-dbt-core==1.8.1               # force version stable (pas alpha)
-dbt-postgres==1.8.1           # transformations SQL versionnées
-protobuf>=4.0,<7.0            # compatibilité avec dbt-postgres
+dbt-core==1.12.8              # transformations SQL versionnées (1.12 : seule version compatible avec black 26)
+dbt-postgres==1.11.0          # adaptateur PostgreSQL ; la 1.11.0 est la dernière publiée et accepte dbt-core < 2.0
+protobuf>=4.0,<7.0            # compatibilité avec dbt (pip choisit la 6.x)
+# Dépendances indirectes de dbt : on fixe seulement un PLANCHER (version corrigée
+# d'une faille, #53). Sans lui, pip garde l'ancienne version dans un environnement
+# existant, puisque dbt l'accepte encore. Le plafond de deepdiff vient de dbt-common.
+sqlparse>=0.6.1               # corrige une faille présente dans la 0.5.5
+deepdiff>=8.6.2,<9            # corrige une faille présente dans la 7.0.1 ; dbt-common exige <9
 
 # === Compatibilité ===
 numpy==1.26.4                 # contrainte de compatibilité (pandas 2.2.0, shapely) ; non importé directement
@@ -28,14 +33,15 @@ numpy==1.26.4                 # contrainte de compatibilité (pandas 2.2.0, shap
 python-dotenv==1.2.2          # charger variables d'env depuis .env
 
 # === Qualité du code ===
-# black 26 (qui corrige des failles) exige pathspec>=1.0, mais dbt-core 1.8.1
-# exige pathspec<0.13 : à monter en même temps que dbt (#53)
-black==24.3.0                 # formatage automatique du code
+# black 26 (qui corrige des failles) exige pathspec>=1.0 ; dbt-core 1.12 l'accepte,
+# alors que dbt-core 1.8 à 1.11 exige pathspec<0.13 (#53)
+black==26.12.0                # formatage automatique du code
 flake8==7.0.0                 # linting (détection d'erreurs de style)
 isort==5.13.2                 # tri automatique des imports
 mypy==1.9.0                   # vérification du typage statique
 types-requests==2.33.0.20260518  # types de requests pour mypy (sinon make typecheck échoue sur une installation neuve)
 pre-commit==3.7.0             # hooks git automatiques avant chaque commit
+pip-audit==2.10.1             # cherche les failles connues dans les dépendances (make audit)
 
 # === Tests ===
 pytest==9.0.3                 # framework de tests

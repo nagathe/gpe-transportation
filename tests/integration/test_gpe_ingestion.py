@@ -31,16 +31,12 @@ CRITICAL_COLUMNS = ["nom_gare", "ligne_gpe"]
 def test_table_exists() -> None:
     """Vérifie que la table raw.gpe_gares existe."""
     with ENGINE.connect() as conn:
-        result = conn.execute(
-            text(
-                """
+        result = conn.execute(text("""
                 SELECT EXISTS (
                     SELECT 1 FROM information_schema.tables
                     WHERE table_schema = 'raw' AND table_name = 'gpe_gares'
                 )
-            """
-            )
-        )
+            """))
         assert result.scalar() is True
 
 
@@ -55,14 +51,10 @@ def test_table_has_rows() -> None:
 def test_expected_columns_present() -> None:
     """Vérifie que toutes les colonnes attendues sont présentes."""
     with ENGINE.connect() as conn:
-        result = conn.execute(
-            text(
-                """
+        result = conn.execute(text("""
                 SELECT column_name FROM information_schema.columns
                 WHERE table_schema = 'raw' AND table_name = 'gpe_gares'
-            """
-            )
-        )
+            """))
         columns = {row[0] for row in result}
         assert EXPECTED_COLUMNS.issubset(
             columns
@@ -86,17 +78,13 @@ def test_lignes_gpe_uniquement() -> None:
     'L14/L18') : elle est valide dès qu'une de ses lignes est une ligne GPE.
     """
     with ENGINE.connect() as conn:
-        result = conn.execute(
-            text(
-                """
+        result = conn.execute(text("""
                 SELECT DISTINCT ligne_gpe FROM raw.gpe_gares
                 WHERE NOT (
                     string_to_array(ligne_gpe, '/')
                     && ARRAY['L15', 'L16', 'L17', 'L18']
                 )
-            """
-            )
-        )
+            """))
         lignes_hors_gpe = [row[0] for row in result]
         msg = f"Lignes hors GPE trouvées : {lignes_hors_gpe}"
         assert lignes_hors_gpe == [], msg

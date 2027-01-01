@@ -14,8 +14,9 @@
 -- Utilisation dans un schema.yml :
 --   data_tests:
 --     - valeur_entre:
---         min_value: 0
---         max_value: 1
+--         arguments:   # obligatoire depuis dbt 1.12 (sinon avertissement)
+--           min_value: 0
+--           max_value: 1
 -- =============================================================================
 
 {% test valeur_entre(model, column_name, min_value=none, max_value=none) %}

@@ -43,7 +43,8 @@ models:
         data_tests:
           - not_null
           - valeur_entre:
-              min_value: 1
+              arguments:
+                min_value: 1
 
       - name: revenu_median
         description: >
@@ -52,7 +53,8 @@ models:
           l'absence de not_null ; elles sont exclues de precarite_vs_mobilite.
         data_tests:
           - valeur_entre:
-              min_value: 1
+              arguments:
+                min_value: 1
 
       - name: taux_chomage
         description: >
@@ -62,8 +64,9 @@ models:
           retour à une échelle en % (#8).
         data_tests:
           - valeur_entre:
-              min_value: 0
-              max_value: 1
+              arguments:
+                min_value: 0
+                max_value: 1
 
       - name: latitude
         description: >
@@ -74,16 +77,18 @@ models:
         data_tests:
           - not_null
           - valeur_entre:
-              min_value: 48.1
-              max_value: 49.3
+              arguments:
+                min_value: 48.1
+                max_value: 49.3
 
       - name: longitude
         description: "Longitude du centre de la commune. Mêmes règles et raisons que latitude."
         data_tests:
           - not_null
           - valeur_entre:
-              min_value: 1.4
-              max_value: 3.6
+              arguments:
+                min_value: 1.4
+                max_value: 3.6
 
   - name: stg_gtfs_stops
     description: >
@@ -105,7 +110,8 @@ models:
           et que les quais ou les entrées reviennent dans le comptage.
         data_tests:
           - accepted_values:
-              values: [1]
+              arguments:
+                values: [1]
 
       - name: stop_lat
         description: >
@@ -154,12 +160,14 @@ models:
           sont ; une valeur hors zone signale une erreur de projection.
         data_tests:
           - valeur_entre:
-              min_value: 48.1
-              max_value: 49.3
+              arguments:
+                min_value: 48.1
+                max_value: 49.3
 
       - name: longitude
         description: "Longitude de la gare. Même règle et même raison que latitude."
         data_tests:
           - valeur_entre:
-              min_value: 1.4
-              max_value: 3.6
+              arguments:
+                min_value: 1.4
+                max_value: 3.6

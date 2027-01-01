@@ -24,8 +24,9 @@ models:
           - not_null
           - unique
           - relationships:
-              to: ref('stg_insee_communes')
-              field: code_commune
+              arguments:
+                to: ref('stg_insee_communes')
+                field: code_commune
 
       - name: nb_arrets_actuels
         description: >
@@ -36,7 +37,8 @@ models:
         data_tests:
           - not_null
           - valeur_entre:
-              min_value: 0
+              arguments:
+                min_value: 0
 
       - name: arrets_pour_10000_hab
         description: >
@@ -46,14 +48,16 @@ models:
         data_tests:
           - not_null
           - valeur_entre:
-              min_value: 0
+              arguments:
+                min_value: 0
 
       - name: taux_chomage
         description: "Ratio entre 0 et 1, repris tel quel de stg_insee_communes (#8)."
         data_tests:
           - valeur_entre:
-              min_value: 0
-              max_value: 1
+              arguments:
+                min_value: 0
+                max_value: 1
 
   - name: gain_mobilite
     description: >
@@ -66,8 +70,9 @@ models:
           - not_null
           - unique
           - relationships:
-              to: ref('stg_insee_communes')
-              field: code_commune
+              arguments:
+                to: ref('stg_insee_communes')
+                field: code_commune
 
       - name: nb_gares_gpe_futures
         description: >
@@ -76,14 +81,16 @@ models:
         data_tests:
           - not_null
           - valeur_entre:
-              min_value: 0
+              arguments:
+                min_value: 0
 
       - name: taux_chomage
         description: "Ratio entre 0 et 1, repris tel quel de stg_insee_communes (#8)."
         data_tests:
           - valeur_entre:
-              min_value: 0
-              max_value: 1
+              arguments:
+                min_value: 0
+                max_value: 1
 
       - name: categorie_gain
         description: >
@@ -93,11 +100,12 @@ models:
         data_tests:
           - not_null
           - accepted_values:
-              values:
-                - "Fort gain"
-                - "Gain modéré"
-                - "Gain faible (déjà bien desservi)"
-                - "Pas de gare GPE"
+              arguments:
+                values:
+                  - "Fort gain"
+                  - "Gain modéré"
+                  - "Gain faible (déjà bien desservi)"
+                  - "Pas de gare GPE"
 
   - name: precarite_vs_mobilite
     description: >
@@ -110,8 +118,9 @@ models:
           - not_null
           - unique
           - relationships:
-              to: ref('stg_insee_communes')
-              field: code_commune
+              arguments:
+                to: ref('stg_insee_communes')
+                field: code_commune
 
       - name: revenu_median
         description: >
@@ -124,8 +133,9 @@ models:
         description: "Ratio entre 0 et 1, repris tel quel de gain_mobilite (#8)."
         data_tests:
           - valeur_entre:
-              min_value: 0
-              max_value: 1
+              arguments:
+                min_value: 0
+                max_value: 1
 
       - name: part_habitants_cumulee
         description: >
@@ -135,8 +145,9 @@ models:
         data_tests:
           - not_null
           - valeur_entre:
-              min_value: 0
-              max_value: 1
+              arguments:
+                min_value: 0
+                max_value: 1
 
       - name: quartile_revenu
         description: >
@@ -147,11 +158,12 @@ models:
         data_tests:
           - not_null
           - accepted_values:
-              values:
-                - "Q1 - Très précaire"
-                - "Q2 - Précaire"
-                - "Q3 - Médian"
-                - "Q4 - Aisé"
+              arguments:
+                values:
+                  - "Q1 - Très précaire"
+                  - "Q2 - Précaire"
+                  - "Q3 - Médian"
+                  - "Q4 - Aisé"
 
       - name: profil_territoire
         description: >
@@ -161,8 +173,9 @@ models:
         data_tests:
           - not_null
           - accepted_values:
-              values:
-                - "Territoire oublié"
-                - "Territoire ciblé par GPE"
-                - "Territoire aisé avec GPE"
-                - "Territoire standard"
+              arguments:
+                values:
+                  - "Territoire oublié"
+                  - "Territoire ciblé par GPE"
+                  - "Territoire aisé avec GPE"
+                  - "Territoire standard"
