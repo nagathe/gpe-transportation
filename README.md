@@ -236,6 +236,7 @@ Conséquences :
 make lint       # Vérifie black, isort, flake8
 make format     # Formate le code automatiquement
 make typecheck  # Vérifie les types avec mypy
+make audit      # Cherche les failles connues dans les dépendances (internet requis)
 ```
 
 Les hooks pre-commit s'exécutent automatiquement à chaque `git commit`.

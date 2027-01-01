@@ -22,7 +22,7 @@ DBT_DIR := dbt
 	ingest ingest-gtfs ingest-insee ingest-gpe \
 	dbt-run dbt-test dbt-build \
 	test test-unit test-integration coverage \
-	lint format typecheck all
+	lint format typecheck audit all
 
 help:
 	@printf "Commandes disponibles :\n"
@@ -43,6 +43,7 @@ help:
 	@printf "  make lint              Vérifie black, isort et flake8\n"
 	@printf "  make format            Formate le code Python\n"
 	@printf "  make typecheck         Exécute mypy\n"
+	@printf "  make audit             Cherche les failles connues dans les dépendances\n"
 	@printf "  make all               db-init, ingest, dbt-run, dbt-test\n"
 
 docker-up:
@@ -115,5 +116,11 @@ format:
 
 typecheck:
 	mypy ingestion tests
+
+# Cherche les failles connues dans les versions qu'installerait requirements.txt.
+# Échoue (code ≠ 0) si une faille est trouvée. Demande internet : la base des
+# failles est interrogée en ligne.
+audit:
+	pip-audit -r requirements.txt
 
 all: db-init ingest dbt-run dbt-test

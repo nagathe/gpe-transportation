@@ -37,6 +37,11 @@ jobs:
       - name: typecheck (mypy)
         run: make typecheck
 
+      # Cherche les failles connues dans les dépendances. Peut échouer sans
+      # changement de code : une faille nouvellement publiée suffit (#53).
+      - name: audit des dépendances (pip-audit)
+        run: make audit
+
       # Lance les tests unitaires ; échoue si la couverture passe sous 80 %
       - name: pytest (unit + couverture)
         run: make coverage
