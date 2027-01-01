@@ -62,7 +62,7 @@
           "datasource": "PostgreSQL",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "SELECT\n    CASE\n        WHEN arrets_pour_10000_hab < 5 THEN 'Très mal desservie'\n        WHEN arrets_pour_10000_hab < 10 THEN 'Mal desservie'\n        WHEN arrets_pour_10000_hab < 20 THEN 'Moyennement desservie'\n        ELSE 'Bien desservie'\n    END as name,\n    COUNT(*) as value\nFROM mart.accessibilite_par_commune\nGROUP BY 1\nORDER BY 2 DESC;",
+          "rawSql": "SELECT\n    niveau_desserte as name,\n    COUNT(*) as value\nFROM mart.accessibilite_par_commune\nGROUP BY 1\nORDER BY 2 DESC;",
           "refId": "A"
         }
       ],

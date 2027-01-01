@@ -9,22 +9,18 @@
 -- Les 14 communes sans revenu diffusé n'ont pas de quartile et sont exclues
 -- des requêtes qui en dépendent (voir conclusion.sql, Q0).
 --
--- Les seuils de desserte (5 / 10 / 20 arrêts pour 10 000 habitants) restent ceux
--- d'origine : ils ne sont pas alignés sur ceux de dbt (traité dans #69).
+-- Le niveau de desserte (Sous-desservie / Moyennement desservie / Bien desservie)
+-- vient de la colonne niveau_desserte, calculée par dbt avec les seuils de
+-- dbt_project.yml (#69) : aucun seuil de desserte n'est recopié ici.
 
--- Q1: Communes mal desservies (< 10 arrêts/10k hab)
+-- Q1: Niveau de desserte de chaque commune, de la moins à la mieux desservie
 SELECT
     code_commune,
     nom_commune,
     population,
     nb_arrets_actuels,
     ROUND(arrets_pour_10000_hab::numeric, 2) as arrets_par_10k,
-    CASE
-        WHEN arrets_pour_10000_hab < 5 THEN 'Très mal desservie'
-        WHEN arrets_pour_10000_hab < 10 THEN 'Mal desservie'
-        WHEN arrets_pour_10000_hab < 20 THEN 'Moyennement desservie'
-        ELSE 'Bien desservie'
-    END as categorie_desserte
+    niveau_desserte
 FROM mart.accessibilite_par_commune
 ORDER BY arrets_pour_10000_hab ASC;
 
@@ -40,7 +36,7 @@ FROM mart.precarite_vs_mobilite
 GROUP BY quartile_revenu
 ORDER BY quartile_revenu;
 
--- Q3: Communes du quartile le plus précaire ET mal desservies (cible du GPE ?)
+-- Q3: Communes du quartile le plus précaire ET sous-desservies (cible du GPE ?)
 SELECT
     code_commune,
     nom_commune,
@@ -48,8 +44,8 @@ SELECT
     revenu_median,
     nb_arrets_actuels,
     ROUND(arrets_pour_10000_hab::numeric, 2) as arrets_par_10k,
-    'Très précaire + Mal desservie' as situation
+    'Très précaire + Sous-desservie' as situation
 FROM mart.precarite_vs_mobilite
 WHERE quartile_revenu = 'Q1 - Très précaire'
-  AND arrets_pour_10000_hab < 10
+  AND niveau_desserte = 'Sous-desservie'
 ORDER BY revenu_median ASC, arrets_pour_10000_hab ASC;

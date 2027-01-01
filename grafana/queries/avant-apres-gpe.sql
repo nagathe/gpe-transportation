@@ -61,8 +61,8 @@ WHERE nb_gares_gpe_futures > 0
 ORDER BY nb_gares_gpe_futures DESC
 LIMIT 20;
 
--- Q4: Communes du quartile le plus précaire + mal desservies : vont-elles être aidées ?
--- (seuil « mal desservie » = 10 arrêts/10k hab, seuil d'origine : à aligner sur dbt, #69)
+-- Q4: Communes du quartile le plus précaire + sous-desservies : vont-elles être aidées ?
+-- (« sous-desservie » = niveau_desserte calculé par dbt, seuils de dbt_project.yml, #69)
 SELECT
     code_commune,
     nom_commune,
@@ -73,11 +73,10 @@ SELECT
     nb_gares_gpe_futures,
     categorie_gain,
     CASE
-        WHEN nb_gares_gpe_futures > 0 AND arrets_pour_10000_hab < 10 THEN 'OUI - Cible du GPE'
-        WHEN nb_gares_gpe_futures = 0 AND arrets_pour_10000_hab < 10 THEN 'NON - Reste mal desservie'
-        ELSE 'Autre'
+        WHEN nb_gares_gpe_futures > 0 THEN 'OUI - Cible du GPE'
+        ELSE 'NON - Reste sous-desservie'
     END as impact_gpe
 FROM mart.precarite_vs_mobilite
 WHERE quartile_revenu = 'Q1 - Très précaire'
-  AND arrets_pour_10000_hab < 10  -- mal desservies
+  AND niveau_desserte = 'Sous-desservie'
 ORDER BY nb_gares_gpe_futures DESC;

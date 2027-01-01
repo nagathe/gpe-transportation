@@ -52,6 +52,7 @@ enrichi as (
         a.geom,                    -- propagé pour les cartes
         a.nb_arrets_actuels,
         a.arrets_pour_10000_hab,
+        a.niveau_desserte,         -- propagé : les requêtes Grafana le lisent (#69)
         g.nb_gares_gpe_futures,
         g.categorie_gain,
         g.taux_chomage,            -- récupéré depuis gain_mobilite, pas recalculé
@@ -90,7 +91,7 @@ select
     -- "Territoire standard"    = tous les autres cas
     case
         when quartile_revenu in ('Q1 - Très précaire', 'Q2 - Précaire')
-             and arrets_pour_10000_hab < {{ var('seuil_sous_desserte') }}
+             and niveau_desserte = 'Sous-desservie'
              and nb_gares_gpe_futures = 0
         then 'Territoire oublié'
         when quartile_revenu in ('Q1 - Très précaire', 'Q2 - Précaire')

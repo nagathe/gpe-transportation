@@ -62,27 +62,45 @@ stops_par_commune as (
         c.taux_chomage,
         c.latitude,
         c.longitude
+),
+
+avec_indicateur as (
+    select
+        code_commune,
+        nom_commune,
+        population,
+        revenu_median,
+        nb_chomeurs,
+        nb_actifs,
+        taux_chomage,
+        latitude,
+        longitude,
+        -- geom calculée une seule fois ici et propagée aux marts aval
+        -- évite de recalculer st_makepoint à chaque jointure spatiale
+        st_makepoint(longitude, latitude)::geometry as geom,
+        nb_arrets_actuels,
+        -- Indicateur normalisé pour comparer communes de tailles différentes
+        -- Ex : une commune de 10 000 hab avec 5 arrêts = 5.0
+        case
+            when population > 0
+            then round(((nb_arrets_actuels::numeric / population) * 10000)::numeric, 2)
+            else 0
+        end as arrets_pour_10000_hab
+    from stops_par_commune
 )
 
+-- Ce CTE existe pour une raison de syntaxe SQL : un alias (arrets_pour_10000_hab)
+-- ne peut pas être réutilisé dans le select qui le crée. On calcule donc
+-- l'indicateur d'abord, puis le niveau de desserte juste après.
 select
-    code_commune,
-    nom_commune,
-    population,
-    revenu_median,
-    nb_chomeurs,
-    nb_actifs,
-    taux_chomage,
-    latitude,
-    longitude,
-    -- geom calculée une seule fois ici et propagée aux marts aval
-    -- évite de recalculer st_makepoint à chaque jointure spatiale
-    st_makepoint(longitude, latitude)::geometry as geom,
-    nb_arrets_actuels,
-    -- Indicateur normalisé pour comparer communes de tailles différentes
-    -- Ex : une commune de 10 000 hab avec 5 arrêts = 5.0
+    *,
+    -- Niveau de desserte : le SEUL endroit où l'indicateur est comparé aux seuils
+    -- (variables de dbt_project.yml, #69). gain_mobilite, precarite_vs_mobilite,
+    -- le dashboard Grafana et ses requêtes lisent cette colonne : ils ne
+    -- recopient aucun seuil. Les seuils sont relatifs (voir dbt_project.yml).
     case
-        when population > 0
-        then round(((nb_arrets_actuels::numeric / population) * 10000)::numeric, 2)
-        else 0
-    end as arrets_pour_10000_hab
-from stops_par_commune
+        when arrets_pour_10000_hab < {{ var('seuil_sous_desserte') }} then 'Sous-desservie'
+        when arrets_pour_10000_hab < {{ var('seuil_gain_modere') }} then 'Moyennement desservie'
+        else 'Bien desservie'
+    end as niveau_desserte
+from avec_indicateur
