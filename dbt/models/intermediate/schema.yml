@@ -1,0 +1,35 @@
+# =============================================================================
+# Tests de données de la couche intermediate (#38)
+# =============================================================================
+# Même principe que staging/schema.yml et marts/schema.yml : chaque description
+# dit ce que le test vérifie et pourquoi ; un test échoue s'il trouve au moins
+# une ligne en défaut.
+# Test maison écrit en SQL : tests/assert_index_gist_stops_present.sql
+# (l'index GiST de int_gtfs_stops_geo existe bien dans la base).
+# =============================================================================
+
+models:
+  - name: int_gtfs_stops_geo
+    description: >
+      Zones d'arrêt GTFS avec leur position en geography et un index GiST, pour
+      accélérer la jointure spatiale de accessibilite_par_commune (#38).
+    columns:
+      - name: stop_id
+        description: >
+          Clé de la zone d'arrêt. Non vide, unique et présente dans
+          stg_gtfs_stops : une ligne par arrêt, aucun arrêt inventé ni perdu.
+        data_tests:
+          - not_null
+          - unique
+          - relationships:
+              arguments:
+                to: ref('stg_gtfs_stops')
+                field: stop_id
+
+      - name: geog
+        description: >
+          Position de l'arrêt (geography, WGS84). Non vide : un arrêt sans
+          position serait ignoré sans bruit par la jointure spatiale, et
+          fausserait le comptage d'arrêts de toutes les communes proches.
+        data_tests:
+          - not_null

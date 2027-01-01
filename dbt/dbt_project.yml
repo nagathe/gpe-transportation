@@ -13,6 +13,10 @@ models:
     staging:
       +schema: staging
       +materialized: view
+    # Préparations entre le staging et les marts (ex. colonnes indexées, #38)
+    intermediate:
+      +schema: intermediate
+      +materialized: table
     marts:
       +schema: mart
       +materialized: table
