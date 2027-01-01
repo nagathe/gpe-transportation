@@ -131,7 +131,7 @@
           "datasource": "PostgreSQL",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "SELECT\n    CASE\n        WHEN revenu_median < 22000 THEN 'Q1 (pauvre)'\n        WHEN revenu_median < 27000 THEN 'Q2'\n        WHEN revenu_median < 33000 THEN 'Q3'\n        ELSE 'Q4 (riche)'\n    END as quartile,\n    ROUND(AVG(arrets_pour_10000_hab)::numeric, 2) as avg_arrets\nFROM mart.accessibilite_par_commune\nGROUP BY quartile\nORDER BY quartile;",
+          "rawSql": "SELECT\n    quartile_revenu AS quartile,\n    ROUND(AVG(arrets_pour_10000_hab)::numeric, 2) AS avg_arrets\nFROM mart.precarite_vs_mobilite\nGROUP BY quartile_revenu\nORDER BY quartile_revenu;",
           "refId": "A"
         }
       ],
@@ -200,11 +200,11 @@
           "datasource": "PostgreSQL",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "SELECT\n    CASE\n        WHEN a.revenu_median < 22000 THEN 'Q1 (pauvre)'\n        WHEN a.revenu_median < 27000 THEN 'Q2'\n        WHEN a.revenu_median < 33000 THEN 'Q3'\n        ELSE 'Q4 (riche)'\n    END as quartile,\n    ROUND(100.0 * SUM(CASE WHEN g.nb_gares_gpe_futures > 0 THEN 1 ELSE 0 END) / COUNT(*)::numeric, 2) as pct_aidees\nFROM mart.gain_mobilite g\nJOIN mart.accessibilite_par_commune a USING (code_commune)\nGROUP BY quartile\nORDER BY quartile;",
+          "rawSql": "SELECT\n    quartile_revenu AS quartile,\n    ROUND((100.0 * COUNT(*) FILTER (WHERE nb_gares_gpe_futures > 0) / COUNT(*))::numeric, 2) AS pct_communes,\n    ROUND((100.0 * SUM(population) FILTER (WHERE nb_gares_gpe_futures > 0) / SUM(population))::numeric, 2) AS pct_habitants\nFROM mart.precarite_vs_mobilite\nGROUP BY quartile_revenu\nORDER BY quartile_revenu;",
           "refId": "A"
         }
       ],
-      "title": "% de communes aidées par le GPE (par tranche de revenu)",
+      "title": "Communes et habitants avec une gare GPE (par quartile de revenu)",
       "type": "barchart"
     },
     {
@@ -256,7 +256,7 @@
           "datasource": "PostgreSQL",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "SELECT\n    ROUND(100.0 * SUM(CASE WHEN g.nb_gares_gpe_futures > 0 THEN 1 ELSE 0 END) / COUNT(*)::numeric, 2) as value\nFROM mart.gain_mobilite g\nJOIN mart.accessibilite_par_commune a USING (code_commune)\nWHERE a.revenu_median < 22000;",
+          "rawSql": "SELECT\n    ROUND((100.0 * COUNT(*) FILTER (WHERE nb_gares_gpe_futures > 0) / COUNT(*))::numeric, 2) AS value\nFROM mart.precarite_vs_mobilite\nWHERE quartile_revenu = 'Q1 - Très précaire';",
           "refId": "A"
         }
       ],
@@ -312,7 +312,7 @@
           "datasource": "PostgreSQL",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "SELECT\n    ROUND(100.0 * SUM(CASE WHEN g.nb_gares_gpe_futures > 0 THEN 1 ELSE 0 END) / COUNT(*)::numeric, 2) as value\nFROM mart.gain_mobilite g\nJOIN mart.accessibilite_par_commune a USING (code_commune)\nWHERE a.revenu_median >= 33000;",
+          "rawSql": "SELECT\n    ROUND((100.0 * COUNT(*) FILTER (WHERE nb_gares_gpe_futures > 0) / COUNT(*))::numeric, 2) AS value\nFROM mart.precarite_vs_mobilite\nWHERE quartile_revenu = 'Q4 - Aisé';",
           "refId": "A"
         }
       ],
@@ -367,7 +367,7 @@
           "datasource": "PostgreSQL",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "WITH pauvres_aidees AS (\n    SELECT COUNT(*) as nb,\n           SUM(CASE WHEN g.nb_gares_gpe_futures > 0 THEN 1 ELSE 0 END) as avec_gpe\n    FROM mart.gain_mobilite g\n    JOIN mart.accessibilite_par_commune a USING (code_commune)\n    WHERE a.revenu_median < 22000\n),\nriches_aides AS (\n    SELECT COUNT(*) as nb,\n           SUM(CASE WHEN g.nb_gares_gpe_futures > 0 THEN 1 ELSE 0 END) as avec_gpe\n    FROM mart.gain_mobilite g\n    JOIN mart.accessibilite_par_commune a USING (code_commune)\n    WHERE a.revenu_median >= 33000\n)\nSELECT \n    ROUND(100.0 * (p.avec_gpe / p.nb::numeric - r.avec_gpe / r.nb::numeric), 2) as value\nFROM pauvres_aidees p, riches_aides r;",
+          "rawSql": "WITH parts AS (\n    SELECT\n        quartile_revenu,\n        100.0 * COUNT(*) FILTER (WHERE nb_gares_gpe_futures > 0) / COUNT(*) AS pct_aidees\n    FROM mart.precarite_vs_mobilite\n    WHERE quartile_revenu IN ('Q1 - Très précaire', 'Q4 - Aisé')\n    GROUP BY quartile_revenu\n)\nSELECT\n    ROUND((\n        (SELECT pct_aidees FROM parts WHERE quartile_revenu = 'Q1 - Très précaire')\n        - (SELECT pct_aidees FROM parts WHERE quartile_revenu = 'Q4 - Aisé')\n    )::numeric, 2) AS value;",
           "refId": "A"
         }
       ],

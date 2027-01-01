@@ -220,11 +220,13 @@ Conséquences :
 | Panel | Visualisation | Question répondue | Données clés |
 |-------|---------------|-------------------|--------------|
 | **Distribution par desserte** | Pie chart | Quelle est la situation actuelle ? | Communes classées en 4 catégories (très mal / mal / moyen / bien desservies) |
-| **Accessibilité par revenu** | Bar chart | Y a-t-il une inégalité actuelle ? | Moyenne d'arrêts/10k hab par quartile (Q1=pauvre→23.5, Q4=riche→88.8) |
-| **% aidées par GPE** | Bar chart | Qui bénéficie le plus ? | % communes avec future gare GPE : Q1=31.5%, Q4=7.37% |
-| **% Pauvres aidés** | Stat | Combien de communes pauvres gagnent ? | 31.5% des communes Q1 auront une gare GPE |
-| **% Riches aidés** | Stat | Combien de communes riches gagnent ? | 7.69% des communes Q4 auront une gare GPE |
-| **Écart d'aide** | Stat | **Verdict final** | 31.5% - 7.69% = **+23.8 points → GPE aide plus les pauvres** ✓ |
+| **Accessibilité par revenu** | Bar chart | Y a-t-il une inégalité actuelle ? | Moyenne d'arrêts/10k hab par quartile (Q1=très précaire→7.45, Q4=aisé→24.37) |
+| **Communes et habitants avec une gare GPE** | Bar chart | Qui bénéficie le plus ? | Communes avec future gare GPE : Q1=27.78%, Q4=9.43% ; habitants de ces communes : Q1=45.6%, Q4=34.03% |
+| **% Pauvres aidés** | Stat | Combien de communes pauvres gagnent ? | 27.78% des communes Q1 auront une gare GPE |
+| **% Riches aidés** | Stat | Combien de communes riches gagnent ? | 9.43% des communes Q4 auront une gare GPE |
+| **Écart d'aide** | Stat | **Verdict final** | 27.78% - 9.43% = **+18.35 points → GPE aide plus les pauvres** ✓ |
+
+Les quartiles sont des **quartiles d'habitants** calculés par dbt (`quartile_revenu`, modèle `precarite_vs_mobilite`) : chaque groupe compte environ 3,1 millions d'habitants, et le dashboard ne recopie aucun seuil de revenu. Les 14 communes dont l'INSEE ne diffuse pas le revenu (857 habitants) n'ont pas de quartile et sont exclues. Les requêtes de `grafana/queries/` donnent les mêmes chiffres que le dashboard.
 
 **Résultat :** Le GPE **réduit les inégalités** en ciblant les communes pauvres et mal desservies.
 
