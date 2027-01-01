@@ -166,7 +166,16 @@
             ]
           }
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {"id": "byName", "options": "pct_communes"},
+            "properties": [{"id": "displayName", "value": "% des communes"}]
+          },
+          {
+            "matcher": {"id": "byName", "options": "pct_habitants"},
+            "properties": [{"id": "displayName", "value": "% des habitants"}]
+          }
+        ]
       },
       "gridPos": {
         "h": 8,
@@ -216,19 +225,11 @@
           },
           "mappings": [],
           "thresholds": {
-            "mode": "percentage",
+            "mode": "absolute",
             "steps": [
               {
-                "color": "red",
+                "color": "blue",
                 "value": null
-              },
-              {
-                "color": "yellow",
-                "value": 20
-              },
-              {
-                "color": "green",
-                "value": 40
               }
             ]
           },
@@ -260,7 +261,7 @@
           "refId": "A"
         }
       ],
-      "title": "% Pauvres (Q1) aidés",
+      "title": "Très précaires (Q1)",
       "type": "stat"
     },
     {
@@ -272,19 +273,11 @@
           },
           "mappings": [],
           "thresholds": {
-            "mode": "percentage",
+            "mode": "absolute",
             "steps": [
               {
-                "color": "red",
+                "color": "blue",
                 "value": null
-              },
-              {
-                "color": "yellow",
-                "value": 20
-              },
-              {
-                "color": "green",
-                "value": 40
               }
             ]
           },
@@ -316,7 +309,7 @@
           "refId": "A"
         }
       ],
-      "title": "% Riches (Q4) aidés",
+      "title": "Aisés (Q4)",
       "type": "stat"
     },
     {
@@ -331,19 +324,12 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "red",
+                "color": "blue",
                 "value": null
-              },
-              {
-                "color": "yellow",
-                "value": 0
-              },
-              {
-                "color": "green",
-                "value": 1
               }
             ]
-          }
+          },
+          "unit": "suffix: points"
         },
         "overrides": []
       },
@@ -371,8 +357,24 @@
           "refId": "A"
         }
       ],
-      "title": "Conclusion",
+      "title": "Écart d'aide Q1 − Q4",
       "type": "stat"
+    },
+    {
+      "datasource": "PostgreSQL",
+      "gridPos": {
+        "h": 9,
+        "w": 24,
+        "x": 0,
+        "y": 24
+      },
+      "id": 7,
+      "options": {
+        "mode": "markdown",
+        "content": "**Conclusion :** le GPE cible en priorité les communes les plus précaires (Q1), mais il ne réduit pas les inégalités de façon démontrée : les quartiers du milieu (Q2, Q3) sont les moins servis, et les plus aisés (Q4) sont mieux servis qu'eux.\n\n**Limites :**\n- On mesure la présence d'une gare GPE dans la commune, pas le temps de trajet gagné ni la fréquence.\n- Une gare dans la commune n'est pas forcément proche de tous ses habitants.\n- Les arrêts actuels sont comptés dans 1 km autour du centre de la commune (approximation).\n- 50 communes très précaires et mal desservies restent sans gare GPE, contre 42 ciblées.\n- On constate une corrélation, pas un effet prouvé du GPE."
+      },
+      "title": "Conclusion et limites",
+      "type": "text"
     }
   ],
   "refresh": "30s",
@@ -394,5 +396,5 @@
   "timezone": "",
   "title": "GPE : Les inégalités de mobilité vont-elles diminuer ?",
   "uid": "gpe-inegalites",
-  "version": 6
+  "version": 7
 }
