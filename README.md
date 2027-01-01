@@ -17,6 +17,8 @@ fetch_insee.py           →  stg_insee_communes         →  gain_mobilite
 fetch_gpe.py             →  stg_gpe_gares              →  precarite_vs_mobilite
 ```
 
+Entre `stg_gtfs_stops` et `accessibilite_par_commune`, une couche **intermediate** (`int_gtfs_stops_geo`, une table) prépare les arrêts avec un index spatial : la jointure « arrêts à moins de 1 km » passe de 35 s à 0,1 s (détails dans [`db/performance_jointure_spatiale.md`](db/performance_jointure_spatiale.md)).
+
 **Sources de données :**
 - GTFS IDFM — réseau de transport actuel (arrêts, lignes)
 - INSEE — dossier complet (Parquet, millésime 2023) : population, niveau de vie médian, chômage par commune IDF
@@ -30,16 +32,18 @@ fetch_gpe.py             →  stg_gpe_gares              →  precarite_vs_mobil
 ```
 gpe/
 ├── ingestion/        # Scripts Python de téléchargement et chargement
-├── dbt/              # Transformations SQL (staging + marts)
+├── dbt/              # Transformations SQL (staging + intermediate + marts)
 │   └── models/
-│       ├── staging/  # Nettoyage et typage des données brutes
-│       └── marts/    # Modèles analytiques finaux
+│       ├── staging/      # Nettoyage et typage des données brutes
+│       ├── intermediate/ # Préparations entre staging et marts (colonnes indexées)
+│       └── marts/        # Modèles analytiques finaux
 ├── tests/
 │   ├── unit/         # Tests unitaires (parsing, transformations)
 │   └── integration/  # Tests d'intégration (données en base)
 ├── db/               # Fichiers DDL et scripts d'audit
 │   ├── init.sql      # DDL : schémas, tables, extensions PostGIS
-│   └── health_check.sql  # Requêtes d'audit de la base
+│   ├── health_check.sql  # Requêtes d'audit de la base
+│   └── performance_jointure_spatiale.md  # Mesures avant/après de l'index spatial
 ├── grafana/          # Dashboards de visualisation
 │   ├── dashboards/   # Fichiers JSON des dashboards Grafana
 │   ├── provisioning/ # Configuration chargée automatiquement par Grafana
@@ -298,6 +302,7 @@ Raison : les tests d'intégration dépendent de téléchargements externes (INSE
 ## Limites connues et pistes d'évolution
 
 - **Gares de la ligne 14 non incluses** : le périmètre « GPE » est limité aux lignes 15, 16, 17 et 18. Les 9 gares du fichier source étiquetées « L14 » seule (prolongements de la ligne 14, maîtrise d'ouvrage RATP) sont écartées. Les gares d'interconnexion qui combinent plusieurs lignes (ex. `L16/L17`, `L14/L18`) sont, elles, incluses dès qu'une de leurs lignes est une ligne GPE. Évolution possible : intégrer la ligne 14 au périmètre, ce qui changerait les résultats.
+- **Performance : pas de suivi automatique.** Rien n'alerte si une jointure ralentit ; seuls un test dbt (l'index spatial existe) et les temps affichés par `dbt run` servent de garde-fous. Tout est recalculé à chaque exécution (pas d'incrémental), ce qui convient à ce volume. Le format de la source GTFS n'est contrôlé que par son volume de lignes à l'ingestion. Détails et pistes dans `db/performance_jointure_spatiale.md`.
 - **Source des gares GPE datée** : le shapefile de la Société du Grand Paris date du 15/12/2016 ; il n'a pas été comparé à une source plus récente.
 - **Paris représentée par ses 20 arrondissements** : la commune 75056 est exclue pour ne pas compter deux fois les mêmes habitants ; chaque arrondissement est localisé par son centre (GeoAPI). L'accessibilité est mesurée à 1 km du centre de chaque commune ou arrondissement, ce qui reste une approximation pour les grandes communes.
 

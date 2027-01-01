@@ -6,7 +6,7 @@
 --            en commun dans un rayon de 1km autour du centre de la commune.
 --
 -- Sources   : staging.stg_insee_communes
---             staging.stg_gtfs_stops
+--             intermediate.int_gtfs_stops_geo (arrêts GTFS, geography indexée)
 --
 -- Granularité : 1 ligne par commune INSEE
 --
@@ -27,8 +27,9 @@ with communes as (
 ),
 
 stops as (
-    -- Zones d'arrêt actuelles du réseau IDFM (une station = un arrêt, cf. #6)
-    select * from {{ ref('stg_gtfs_stops') }}
+    -- Zones d'arrêt actuelles du réseau IDFM (une station = un arrêt, cf. #6),
+    -- avec leur position en geography déjà calculée et indexée (#38)
+    select * from {{ ref('int_gtfs_stops_geo') }}
 ),
 
 stops_par_commune as (
@@ -46,10 +47,14 @@ stops_par_commune as (
         -- autour du centroïde de chaque commune
         count(s.stop_id) as nb_arrets_actuels
     from communes c
+    -- s.geog est une vraie colonne indexée (GiST) : PostGIS trouve les arrêts
+    -- proches de chaque commune sans comparer les 15 472 arrêts un par un.
+    -- Le point de la commune, lui, est calculé ici : c'est le côté qui n'a pas
+    -- besoin d'index (une recherche par commune, 1 285 au total).
     left join stops s
         on st_dwithin(
             st_makepoint(c.longitude, c.latitude)::geography,
-            st_makepoint(s.stop_lon, s.stop_lat)::geography,
+            s.geog,
             1000  -- 1000 mètres = seuil piéton standard
         )
     group by
