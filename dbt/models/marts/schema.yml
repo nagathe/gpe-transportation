@@ -7,7 +7,9 @@
 # stg_insee_communes, sinon le mart contiendrait une commune sortie de nulle
 # part (jointure mal faite).
 # Test maison écrit en SQL : tests/assert_quartiles_revenu_equilibres.sql
-# (chaque quartile de revenu regroupe 20 à 30 % des habitants).
+# (chaque quartile de revenu regroupe 20 à 30 % des habitants) et
+# tests/assert_niveaux_desserte_ordonnes.sql (les 3 niveaux de desserte ne se
+# chevauchent pas, #69).
 # =============================================================================
 
 models:
@@ -50,6 +52,21 @@ models:
           - valeur_entre:
               arguments:
                 min_value: 0
+
+      - name: niveau_desserte
+        description: >
+          Sous-desservie / Moyennement desservie / Bien desservie, d'après les
+          seuils de dbt_project.yml (#69). Non vide et limité à ces 3 valeurs :
+          une faute de frappe créerait un 4e niveau que le dashboard ignorerait.
+          L'ordre entre niveaux est vérifié par tests/assert_niveaux_desserte_ordonnes.sql.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values:
+                  - "Sous-desservie"
+                  - "Moyennement desservie"
+                  - "Bien desservie"
 
       - name: taux_chomage
         description: "Ratio entre 0 et 1, repris tel quel de stg_insee_communes (#8)."

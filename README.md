@@ -219,7 +219,7 @@ Conséquences :
 
 | Panel | Visualisation | Question répondue | Données clés |
 |-------|---------------|-------------------|--------------|
-| **Distribution par desserte** | Pie chart | Quelle est la situation actuelle ? | Communes classées en 4 catégories (très mal / mal / moyen / bien desservies) |
+| **Distribution par desserte** | Pie chart | Quelle est la situation actuelle ? | Communes classées en 3 niveaux (sous-desservies / moyennement desservies / bien desservies), voir [Niveaux de desserte](#niveaux-de-desserte) |
 | **Accessibilité par revenu** | Bar chart | Y a-t-il une inégalité actuelle ? | Moyenne d'arrêts/10k hab par quartile (Q1=très précaire→7.45, Q4=aisé→24.37) |
 | **Communes et habitants avec une gare GPE** | Bar chart | Qui bénéficie le plus ? | Communes avec future gare GPE : Q1=27.78%, Q4=9.43% ; habitants de ces communes : Q1=45.6%, Q4=34.03% |
 | **Très précaires (Q1)** | Stat | Combien de communes pauvres gagnent ? | 27.78% des communes Q1 auront une gare GPE |
@@ -228,6 +228,22 @@ Conséquences :
 | **Conclusion et limites** | Texte | Que conclure, et avec quelles réserves ? | Résumé nuancé, repris ci-dessous |
 
 Les quartiles sont des **quartiles d'habitants** calculés par dbt (`quartile_revenu`, modèle `precarite_vs_mobilite`) : chaque groupe compte environ 3,1 millions d'habitants, et le dashboard ne recopie aucun seuil de revenu. Les 14 communes dont l'INSEE ne diffuse pas le revenu (857 habitants) n'ont pas de quartile et sont exclues. Les requêtes de `grafana/queries/` donnent les mêmes chiffres que le dashboard.
+
+### Niveaux de desserte
+
+dbt classe chaque commune (colonne `niveau_desserte` de `accessibilite_par_commune`) d'après le nombre de zones d'arrêt pour 10 000 habitants :
+
+| Niveau | Zones d'arrêt pour 10 000 hab. | Communes |
+|--------|-------------------------------|----------|
+| Sous-desservie | moins de 2,76 | 172 |
+| Moyennement desservie | de 2,76 à moins de 16,37 | 485 |
+| Bien desservie | 16,37 et plus | 628 |
+
+Effectifs mesurés avec le GTFS téléchargé au moment de l'analyse : ils varient un peu à chaque mise à jour du GTFS (les seuils, eux, restent fixes).
+
+Les deux seuils sont définis **une seule fois**, dans `dbt/dbt_project.yml` ; le dashboard et les requêtes de `grafana/queries/` lisent la colonne et ne recopient aucun seuil.
+
+**D'où viennent ces seuils ?** Ils sont **relatifs** : il n'existe pas de norme officielle. Le projet avait d'abord utilisé 10 et 50 arrêts (chiffres ronds, sans source). Quand les doublons de stations ont été supprimés (chaque station comptait environ 3,6 fois), toutes les valeurs ont baissé, et les seuils ont été recalculés pour garder **la même part de communes** dans chaque niveau (environ 13 % de sous-desservies). « Sous-desservie » veut donc dire « parmi les moins bien desservies d'Île-de-France », pas « mal desservie au sens absolu ». Les seuils sont fixes : si les données GTFS changent, les effectifs bougent un peu.
 
 **Résultat :** le GPE **cible en priorité les communes les plus précaires** : 27,8 % des communes du quartile Q1 auront une gare, contre 9,4 % chez les plus aisées (Q4). Mais il **ne réduit pas les inégalités de façon démontrée** : les quartiles du milieu sont les moins servis (Q2 : 5,4 %, Q3 : 1,6 %), et les plus aisés (Q4) sont mieux servis qu'eux.
 

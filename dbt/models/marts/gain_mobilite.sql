@@ -18,9 +18,10 @@
 -- Notes métier :
 --   - Rayon de 2km pour les gares GPE (vs 1km pour arrêts bus/métro)
 --     car les gares GPE sont des nœuds structurants, pas des arrêts de proximité
---   - Les seuils de categorie_gain (2,76 et 16,37 zones d'arrêt/10000 hab,
---     variables seuil_sous_desserte et seuil_gain_modere) sont calibrés
---     sur la distribution observée en IDF (voir dbt_project.yml, décision #6)
+--   - categorie_gain croise la présence d'une gare GPE avec niveau_desserte,
+--     calculé dans accessibilite_par_commune avec les seuils de dbt_project.yml
+--     (seuil_sous_desserte et seuil_gain_modere, voir ce fichier pour leur
+--     origine et leurs limites, #6 et #69)
 --   - taux_chomage : un seul calcul, à l'ingestion (nb_chomeurs / nb_actifs),
 --     stocké en ratio 0-1 (8,7 % = 0,087). Jamais recalculé ni multiplié
 --     par 100 dans dbt : l'affichage en % est le rôle du dashboard (#8)
@@ -70,17 +71,19 @@ select
     a.geom,                    -- propagé depuis accessibilite_par_commune
     a.nb_arrets_actuels,
     a.arrets_pour_10000_hab,
-    a.taux_chomage,            -- ratio 0-1, propagé tel quel (pas recalculé)
+    a.niveau_desserte,         -- propagé depuis accessibilite_par_commune (#69)
+    a.taux_chomage,           -- ratio 0-1, propagé tel quel (pas recalculé)
     coalesce(g.nb_gares_gpe, 0) as nb_gares_gpe_futures,
     -- Catégorisation du gain : croise présence GPE et niveau actuel de desserte
     -- Fort gain    = commune sous-desservie qui reçoit une gare GPE
     -- Gain modéré  = commune moyennement desservie qui reçoit une gare GPE
     -- Gain faible  = commune déjà bien desservie qui reçoit une gare GPE
     -- Pas de gare  = commune non concernée par le tracé GPE
+    -- Le niveau de desserte vient d'accessibilite_par_commune : aucun seuil ici
     case
-        when coalesce(g.nb_gares_gpe, 0) > 0 and a.arrets_pour_10000_hab < {{ var('seuil_sous_desserte') }}  then 'Fort gain'
-        when coalesce(g.nb_gares_gpe, 0) > 0 and a.arrets_pour_10000_hab < {{ var('seuil_gain_modere') }}    then 'Gain modéré'
-        when coalesce(g.nb_gares_gpe, 0) > 0                                    then 'Gain faible (déjà bien desservi)'
+        when coalesce(g.nb_gares_gpe, 0) > 0 and a.niveau_desserte = 'Sous-desservie'        then 'Fort gain'
+        when coalesce(g.nb_gares_gpe, 0) > 0 and a.niveau_desserte = 'Moyennement desservie' then 'Gain modéré'
+        when coalesce(g.nb_gares_gpe, 0) > 0                                                 then 'Gain faible (déjà bien desservi)'
         else 'Pas de gare GPE'
     end as categorie_gain
 from accessibilite a
