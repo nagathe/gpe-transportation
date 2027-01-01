@@ -24,27 +24,19 @@ class TestINSEEIngestion:
     def test_table_exists(self):
         """Vérifie que la table raw.insee_communes existe."""
         with ENGINE.connect() as conn:
-            count = conn.execute(
-                text(
-                    """
+            count = conn.execute(text("""
                     SELECT COUNT(*) FROM information_schema.tables
                     WHERE table_schema = 'raw' AND table_name = 'insee_communes'
-                """
-                )
-            ).scalar()
+                """)).scalar()
             assert count == 1, "Table raw.insee_communes n'existe pas"
 
     def test_columns_exist(self):
         """Vérifie que les colonnes attendues existent (en minuscules)."""
         with ENGINE.connect() as conn:
-            result = conn.execute(
-                text(
-                    """
+            result = conn.execute(text("""
                     SELECT column_name FROM information_schema.columns
                     WHERE table_schema = 'raw' AND table_name = 'insee_communes'
-                """
-                )
-            ).fetchall()
+                """)).fetchall()
             columns = {row[0] for row in result}
 
             # Les colonnes sont renommées en minuscules par fetch_insee.py
@@ -67,16 +59,12 @@ class TestINSEEIngestion:
     def test_data_types(self):
         """Vérifie que les types de données sont corrects."""
         with ENGINE.connect() as conn:
-            result = conn.execute(
-                text(
-                    """
+            result = conn.execute(text("""
                     SELECT column_name, data_type
                     FROM information_schema.columns
                     WHERE table_schema = 'raw' AND table_name = 'insee_communes'
                     ORDER BY ordinal_position
-                """
-                )
-            ).fetchall()
+                """)).fetchall()
             columns = {row[0]: row[1] for row in result}
 
             assert (
@@ -115,14 +103,10 @@ class TestINSEEIngestion:
     def test_code_commune_unique(self):
         """Vérifie que les codes communes sont uniques."""
         with ENGINE.connect() as conn:
-            row = conn.execute(
-                text(
-                    """
+            row = conn.execute(text("""
                     SELECT COUNT(*), COUNT(DISTINCT code_commune)
                     FROM raw.insee_communes
-                """
-                )
-            ).fetchone()
+                """)).fetchone()
             assert row is not None
             total, unique = row
             msg = (
@@ -134,9 +118,7 @@ class TestINSEEIngestion:
     def test_revenu_median_coverage(self):
         """Vérifie que revenu_median a au moins 80% de couverture."""
         with ENGINE.connect() as conn:
-            row = conn.execute(
-                text(
-                    """
+            row = conn.execute(text("""
                     SELECT
                         COUNT(*) as total,
                         COUNT(revenu_median) as with_val,
@@ -145,9 +127,7 @@ class TestINSEEIngestion:
                             2
                         ) as pct
                     FROM raw.insee_communes
-                """
-                )
-            ).fetchone()
+                """)).fetchone()
             assert row is not None
             total, with_val, coverage_pct = row
             msg = (
@@ -159,9 +139,7 @@ class TestINSEEIngestion:
     def test_taux_chomage_coverage(self):
         """Vérifie que taux_chomage a au moins 35% de couverture."""
         with ENGINE.connect() as conn:
-            row = conn.execute(
-                text(
-                    """
+            row = conn.execute(text("""
                     SELECT
                         COUNT(*) as total,
                         COUNT(taux_chomage) as with_val,
@@ -170,9 +148,7 @@ class TestINSEEIngestion:
                             2
                         ) as pct
                     FROM raw.insee_communes
-                """
-                )
-            ).fetchone()
+                """)).fetchone()
             assert row is not None
             total, with_val, coverage_pct = row
             msg = (
@@ -184,15 +160,11 @@ class TestINSEEIngestion:
     def test_revenu_median_reasonable_values(self):
         """Vérifie que les revenus médians sont dans une plage raisonnable."""
         with ENGINE.connect() as conn:
-            result = conn.execute(
-                text(
-                    """
+            result = conn.execute(text("""
                     SELECT MIN(revenu_median), MAX(revenu_median)
                     FROM raw.insee_communes
                     WHERE revenu_median IS NOT NULL
-                """
-                )
-            ).fetchone()
+                """)).fetchone()
 
             assert result is not None
 
@@ -208,15 +180,11 @@ class TestINSEEIngestion:
     def test_taux_chomage_reasonable_values(self):
         """Vérifie que les taux de chômage sont entre 0 et 1 (ratio, pas %)."""
         with ENGINE.connect() as conn:
-            result = conn.execute(
-                text(
-                    """
+            result = conn.execute(text("""
                     SELECT MIN(taux_chomage), MAX(taux_chomage)
                     FROM raw.insee_communes
                     WHERE taux_chomage IS NOT NULL
-                """
-                )
-            ).fetchone()
+                """)).fetchone()
 
             assert result is not None
 
@@ -232,13 +200,9 @@ class TestINSEEIngestion:
     def test_coordonnees_idf_plausibles(self):
         """Vérifie que les coordonnées sont bien en Île-de-France."""
         with ENGINE.connect() as conn:
-            result = conn.execute(
-                text(
-                    """
+            result = conn.execute(text("""
                     SELECT COUNT(*) FROM raw.insee_communes
                     WHERE latitude NOT BETWEEN 48.0 AND 49.5
                        OR longitude NOT BETWEEN 1.4 AND 3.6
-                """
-                )
-            ).scalar()
+                """)).scalar()
             assert result == 0, f"{result} communes avec coordonnées hors IDF"
