@@ -1,102 +1,80 @@
 -- ============================================================================
 -- Conclusion : Le GPE réduit-il les inégalités ?
 -- ============================================================================
--- Synthèse des impacts du GPE sur les inégalités de mobilité
+-- Synthèse des impacts du GPE sur les inégalités de mobilité.
+--
+-- Source unique : mart.precarite_vs_mobilite. Le quartile de revenu y est
+-- calculé par dbt (quartiles d'HABITANTS : chaque groupe compte environ le même
+-- nombre de Franciliens, #36). Les requêtes ne recopient donc aucun seuil de
+-- revenu : elles lisent la colonne quartile_revenu.
+--
+-- Attention : « commune avec gare GPE » veut dire qu'au moins une gare est
+-- située DANS la commune. Ce n'est pas un gain de temps de trajet, et pour une
+-- grande commune la gare peut être loin de la plupart des habitants.
 
--- Q1: Vue synthétique - avant/après par quartile de revenu
-WITH avant AS (
-    SELECT
-        CASE
-            WHEN a.revenu_median < 22000 THEN 'Q1 (très pauvre)'
-            WHEN a.revenu_median < 27000 THEN 'Q2'
-            WHEN a.revenu_median < 33000 THEN 'Q3'
-            ELSE 'Q4 (riche)'
-        END as quartile,
-        ROUND(AVG(a.arrets_pour_10000_hab)::numeric, 2) as avg_arrets_avant
-    FROM mart.accessibilite_par_commune a
-    GROUP BY quartile
-),
-apres AS (
-    SELECT
-        CASE
-            WHEN a.revenu_median < 22000 THEN 'Q1 (très pauvre)'
-            WHEN a.revenu_median < 27000 THEN 'Q2'
-            WHEN a.revenu_median < 33000 THEN 'Q3'
-            ELSE 'Q4 (riche)'
-        END as quartile,
-        COUNT(*) as nb_communes,
-        SUM(CASE WHEN g.nb_gares_gpe_futures > 0 THEN 1 ELSE 0 END) as communes_gpe,
-        ROUND(AVG(CASE WHEN g.categorie_gain = 'Fort gain' THEN 1 ELSE 0 END)::numeric * 100, 2) as pct_fort_gain
-    FROM mart.gain_mobilite g
-    JOIN mart.accessibilite_par_commune a USING (code_commune)
-    GROUP BY quartile
-)
+-- Q0: Communes hors analyse
+-- Le revenu médian de 14 petites communes n'est pas diffusé par l'INSEE
+-- (secret statistique) : elles n'ont pas de quartile et sont exclues des
+-- requêtes suivantes. On affiche leur poids pour que l'exclusion soit visible.
 SELECT
-    av.quartile,
-    av.avg_arrets_avant,
-    ap.nb_communes,
-    ap.communes_gpe,
-    ap.pct_fort_gain
-FROM avant av
-JOIN apres ap ON av.quartile = ap.quartile
-ORDER BY av.quartile;
+    COUNT(*) AS communes_exclues,
+    SUM(population)::bigint AS habitants_exclus
+FROM mart.accessibilite_par_commune
+WHERE revenu_median IS NULL;
 
--- Q2: % de communes pauvres aidées vs riches aidées
-WITH pauvres AS (
-    SELECT
-        COUNT(*) as nb_pauvres,
-        SUM(CASE WHEN g.nb_gares_gpe_futures > 0 THEN 1 ELSE 0 END) as pauvres_avec_gpe
-    FROM mart.gain_mobilite g
-    JOIN mart.accessibilite_par_commune a USING (code_commune)
-    WHERE a.revenu_median < 22000
-),
-riches AS (
-    SELECT
-        COUNT(*) as nb_riches,
-        SUM(CASE WHEN g.nb_gares_gpe_futures > 0 THEN 1 ELSE 0 END) as riches_avec_gpe
-    FROM mart.gain_mobilite g
-    JOIN mart.accessibilite_par_commune a USING (code_commune)
-    WHERE a.revenu_median >= 33000
-)
+-- Q1: Vue synthétique par quartile de revenu
 SELECT
-    'Pauvres (Q1)' as groupe,
-    p.nb_pauvres as nb_communes,
-    p.pauvres_avec_gpe as communes_avec_gpe,
-    ROUND(100.0 * p.pauvres_avec_gpe / p.nb_pauvres::numeric, 2) as pct_aidees
-FROM pauvres p
-UNION ALL
-SELECT
-    'Riches (Q4)' as groupe,
-    r.nb_riches as nb_communes,
-    r.riches_avec_gpe as communes_avec_gpe,
-    ROUND(100.0 * r.riches_avec_gpe / r.nb_riches::numeric, 2) as pct_aidees
-FROM riches r;
+    quartile_revenu,
+    COUNT(*) AS nb_communes,
+    SUM(population)::bigint AS habitants,
+    ROUND(AVG(arrets_pour_10000_hab)::numeric, 2) AS avg_arrets_avant,
+    COUNT(*) FILTER (WHERE nb_gares_gpe_futures > 0) AS communes_gpe,
+    ROUND(
+        (100.0 * COUNT(*) FILTER (WHERE categorie_gain = 'Fort gain') / COUNT(*))::numeric,
+        2
+    ) AS pct_fort_gain
+FROM mart.precarite_vs_mobilite
+GROUP BY quartile_revenu
+ORDER BY quartile_revenu;
 
--- Q3: Bilan final - inégalité réduite ou aggravée ?
--- Comparaison : écart d'accessibilité avant/après
+-- Q2: Part de communes avec gare GPE, quartile le plus précaire vs le plus aisé
 SELECT
-    'INÉGALITÉ AVANT GPE' as periode,
-    ROUND((
-        SELECT MAX(arrets_pour_10000_hab) FROM mart.accessibilite_par_commune
-        WHERE revenu_median >= 33000  -- riches
-    ) - (
-        SELECT AVG(arrets_pour_10000_hab) FROM mart.accessibilite_par_commune
-        WHERE revenu_median < 22000  -- pauvres
-    )::numeric, 2) as ecart_inegalite
-UNION ALL
+    quartile_revenu AS groupe,
+    COUNT(*) AS nb_communes,
+    COUNT(*) FILTER (WHERE nb_gares_gpe_futures > 0) AS communes_avec_gpe,
+    ROUND(
+        (100.0 * COUNT(*) FILTER (WHERE nb_gares_gpe_futures > 0) / COUNT(*))::numeric,
+        2
+    ) AS pct_aidees
+FROM mart.precarite_vs_mobilite
+WHERE quartile_revenu IN ('Q1 - Très précaire', 'Q4 - Aisé')
+GROUP BY quartile_revenu
+ORDER BY quartile_revenu;
+
+-- Q3: Bilan final - qui a une gare GPE dans sa commune ?
+-- Mesure : part des HABITANTS de chaque quartile qui vivent dans une commune
+-- avec au moins une gare GPE. Les quartiles ayant le même nombre d'habitants,
+-- les pourcentages se comparent directement (pas de mélange d'unités).
+-- Hypothèse : tous les habitants d'une commune avec gare sont comptés comme
+-- concernés, quelle que soit la distance réelle à la gare.
 SELECT
-    'INÉGALITÉ APRÈS GPE (simulée)',
-    ROUND((
-        SELECT MAX(arrets_pour_10000_hab) FROM mart.accessibilite_par_commune
-        WHERE revenu_median >= 33000
-    ) - (
-        SELECT AVG(
-            CASE
-                WHEN g.nb_gares_gpe_futures > 0 THEN 1  -- simplif: +1 gare
-                ELSE 0
-            END
-        ) FROM mart.gain_mobilite g
-        JOIN mart.accessibilite_par_commune a USING (code_commune)
-        WHERE a.revenu_median < 22000
-    )::numeric, 2)
-;
+    quartile_revenu,
+    SUM(population)::bigint AS habitants,
+    SUM(population) FILTER (WHERE nb_gares_gpe_futures > 0)::bigint AS habitants_commune_avec_gpe,
+    ROUND(
+        (100.0 * SUM(population) FILTER (WHERE nb_gares_gpe_futures > 0) / SUM(population))::numeric,
+        2
+    ) AS pct_habitants_avec_gpe
+FROM mart.precarite_vs_mobilite
+GROUP BY quartile_revenu
+ORDER BY quartile_revenu;
+
+-- Q4: Profils de territoire (calculés par dbt)
+-- « Territoire oublié » = précaire, mal desservi, sans gare GPE.
+SELECT
+    profil_territoire,
+    COUNT(*) AS nb_communes,
+    SUM(population)::bigint AS habitants
+FROM mart.precarite_vs_mobilite
+GROUP BY profil_territoire
+ORDER BY nb_communes DESC;

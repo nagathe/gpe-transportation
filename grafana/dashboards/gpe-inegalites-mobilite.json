@@ -131,7 +131,7 @@
           "datasource": "PostgreSQL",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "SELECT\n    CASE\n        WHEN revenu_median < 22000 THEN 'Q1 (pauvre)'\n        WHEN revenu_median < 27000 THEN 'Q2'\n        WHEN revenu_median < 33000 THEN 'Q3'\n        ELSE 'Q4 (riche)'\n    END as quartile,\n    ROUND(AVG(arrets_pour_10000_hab)::numeric, 2) as avg_arrets\nFROM mart.accessibilite_par_commune\nGROUP BY quartile\nORDER BY quartile;",
+          "rawSql": "SELECT\n    quartile_revenu AS quartile,\n    ROUND(AVG(arrets_pour_10000_hab)::numeric, 2) AS avg_arrets\nFROM mart.precarite_vs_mobilite\nGROUP BY quartile_revenu\nORDER BY quartile_revenu;",
           "refId": "A"
         }
       ],
@@ -166,7 +166,16 @@
             ]
           }
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {"id": "byName", "options": "pct_communes"},
+            "properties": [{"id": "displayName", "value": "% des communes"}]
+          },
+          {
+            "matcher": {"id": "byName", "options": "pct_habitants"},
+            "properties": [{"id": "displayName", "value": "% des habitants"}]
+          }
+        ]
       },
       "gridPos": {
         "h": 8,
@@ -200,11 +209,11 @@
           "datasource": "PostgreSQL",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "SELECT\n    CASE\n        WHEN a.revenu_median < 22000 THEN 'Q1 (pauvre)'\n        WHEN a.revenu_median < 27000 THEN 'Q2'\n        WHEN a.revenu_median < 33000 THEN 'Q3'\n        ELSE 'Q4 (riche)'\n    END as quartile,\n    ROUND(100.0 * SUM(CASE WHEN g.nb_gares_gpe_futures > 0 THEN 1 ELSE 0 END) / COUNT(*)::numeric, 2) as pct_aidees\nFROM mart.gain_mobilite g\nJOIN mart.accessibilite_par_commune a USING (code_commune)\nGROUP BY quartile\nORDER BY quartile;",
+          "rawSql": "SELECT\n    quartile_revenu AS quartile,\n    ROUND((100.0 * COUNT(*) FILTER (WHERE nb_gares_gpe_futures > 0) / COUNT(*))::numeric, 2) AS pct_communes,\n    ROUND((100.0 * SUM(population) FILTER (WHERE nb_gares_gpe_futures > 0) / SUM(population))::numeric, 2) AS pct_habitants\nFROM mart.precarite_vs_mobilite\nGROUP BY quartile_revenu\nORDER BY quartile_revenu;",
           "refId": "A"
         }
       ],
-      "title": "% de communes aidées par le GPE (par tranche de revenu)",
+      "title": "Communes et habitants avec une gare GPE (par quartile de revenu)",
       "type": "barchart"
     },
     {
@@ -216,19 +225,11 @@
           },
           "mappings": [],
           "thresholds": {
-            "mode": "percentage",
+            "mode": "absolute",
             "steps": [
               {
-                "color": "red",
+                "color": "blue",
                 "value": null
-              },
-              {
-                "color": "yellow",
-                "value": 20
-              },
-              {
-                "color": "green",
-                "value": 40
               }
             ]
           },
@@ -256,11 +257,11 @@
           "datasource": "PostgreSQL",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "SELECT\n    ROUND(100.0 * SUM(CASE WHEN g.nb_gares_gpe_futures > 0 THEN 1 ELSE 0 END) / COUNT(*)::numeric, 2) as value\nFROM mart.gain_mobilite g\nJOIN mart.accessibilite_par_commune a USING (code_commune)\nWHERE a.revenu_median < 22000;",
+          "rawSql": "SELECT\n    ROUND((100.0 * COUNT(*) FILTER (WHERE nb_gares_gpe_futures > 0) / COUNT(*))::numeric, 2) AS value\nFROM mart.precarite_vs_mobilite\nWHERE quartile_revenu = 'Q1 - Très précaire';",
           "refId": "A"
         }
       ],
-      "title": "% Pauvres (Q1) aidés",
+      "title": "Très précaires (Q1)",
       "type": "stat"
     },
     {
@@ -272,19 +273,11 @@
           },
           "mappings": [],
           "thresholds": {
-            "mode": "percentage",
+            "mode": "absolute",
             "steps": [
               {
-                "color": "red",
+                "color": "blue",
                 "value": null
-              },
-              {
-                "color": "yellow",
-                "value": 20
-              },
-              {
-                "color": "green",
-                "value": 40
               }
             ]
           },
@@ -312,11 +305,11 @@
           "datasource": "PostgreSQL",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "SELECT\n    ROUND(100.0 * SUM(CASE WHEN g.nb_gares_gpe_futures > 0 THEN 1 ELSE 0 END) / COUNT(*)::numeric, 2) as value\nFROM mart.gain_mobilite g\nJOIN mart.accessibilite_par_commune a USING (code_commune)\nWHERE a.revenu_median >= 33000;",
+          "rawSql": "SELECT\n    ROUND((100.0 * COUNT(*) FILTER (WHERE nb_gares_gpe_futures > 0) / COUNT(*))::numeric, 2) AS value\nFROM mart.precarite_vs_mobilite\nWHERE quartile_revenu = 'Q4 - Aisé';",
           "refId": "A"
         }
       ],
-      "title": "% Riches (Q4) aidés",
+      "title": "Aisés (Q4)",
       "type": "stat"
     },
     {
@@ -331,19 +324,12 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "red",
+                "color": "blue",
                 "value": null
-              },
-              {
-                "color": "yellow",
-                "value": 0
-              },
-              {
-                "color": "green",
-                "value": 1
               }
             ]
-          }
+          },
+          "unit": "suffix: points"
         },
         "overrides": []
       },
@@ -367,12 +353,28 @@
           "datasource": "PostgreSQL",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "WITH pauvres_aidees AS (\n    SELECT COUNT(*) as nb,\n           SUM(CASE WHEN g.nb_gares_gpe_futures > 0 THEN 1 ELSE 0 END) as avec_gpe\n    FROM mart.gain_mobilite g\n    JOIN mart.accessibilite_par_commune a USING (code_commune)\n    WHERE a.revenu_median < 22000\n),\nriches_aides AS (\n    SELECT COUNT(*) as nb,\n           SUM(CASE WHEN g.nb_gares_gpe_futures > 0 THEN 1 ELSE 0 END) as avec_gpe\n    FROM mart.gain_mobilite g\n    JOIN mart.accessibilite_par_commune a USING (code_commune)\n    WHERE a.revenu_median >= 33000\n)\nSELECT \n    ROUND(100.0 * (p.avec_gpe / p.nb::numeric - r.avec_gpe / r.nb::numeric), 2) as value\nFROM pauvres_aidees p, riches_aides r;",
+          "rawSql": "WITH parts AS (\n    SELECT\n        quartile_revenu,\n        100.0 * COUNT(*) FILTER (WHERE nb_gares_gpe_futures > 0) / COUNT(*) AS pct_aidees\n    FROM mart.precarite_vs_mobilite\n    WHERE quartile_revenu IN ('Q1 - Très précaire', 'Q4 - Aisé')\n    GROUP BY quartile_revenu\n)\nSELECT\n    ROUND((\n        (SELECT pct_aidees FROM parts WHERE quartile_revenu = 'Q1 - Très précaire')\n        - (SELECT pct_aidees FROM parts WHERE quartile_revenu = 'Q4 - Aisé')\n    )::numeric, 2) AS value;",
           "refId": "A"
         }
       ],
-      "title": "Conclusion",
+      "title": "Écart d'aide Q1 − Q4",
       "type": "stat"
+    },
+    {
+      "datasource": "PostgreSQL",
+      "gridPos": {
+        "h": 9,
+        "w": 24,
+        "x": 0,
+        "y": 24
+      },
+      "id": 7,
+      "options": {
+        "mode": "markdown",
+        "content": "**Conclusion :** le GPE cible en priorité les communes les plus précaires (Q1), mais il ne réduit pas les inégalités de façon démontrée : les quartiers du milieu (Q2, Q3) sont les moins servis, et les plus aisés (Q4) sont mieux servis qu'eux.\n\n**Limites :**\n- On mesure la présence d'une gare GPE dans la commune, pas le temps de trajet gagné ni la fréquence.\n- Une gare dans la commune n'est pas forcément proche de tous ses habitants.\n- Les arrêts actuels sont comptés dans 1 km autour du centre de la commune (approximation).\n- 50 communes très précaires et mal desservies restent sans gare GPE, contre 42 ciblées.\n- On constate une corrélation, pas un effet prouvé du GPE."
+      },
+      "title": "Conclusion et limites",
+      "type": "text"
     }
   ],
   "refresh": "30s",
@@ -394,5 +396,5 @@
   "timezone": "",
   "title": "GPE : Les inégalités de mobilité vont-elles diminuer ?",
   "uid": "gpe-inegalites",
-  "version": 6
+  "version": 7
 }

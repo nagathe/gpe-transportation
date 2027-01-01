@@ -215,18 +215,29 @@ Conséquences :
 
 **Question centrale répondue :** Le GPE aide-t-il plus les communes pauvres que les riches ?
 
-**6 panels — ce qu'ils montrent :**
+**7 panels — ce qu'ils montrent :**
 
 | Panel | Visualisation | Question répondue | Données clés |
 |-------|---------------|-------------------|--------------|
 | **Distribution par desserte** | Pie chart | Quelle est la situation actuelle ? | Communes classées en 4 catégories (très mal / mal / moyen / bien desservies) |
-| **Accessibilité par revenu** | Bar chart | Y a-t-il une inégalité actuelle ? | Moyenne d'arrêts/10k hab par quartile (Q1=pauvre→23.5, Q4=riche→88.8) |
-| **% aidées par GPE** | Bar chart | Qui bénéficie le plus ? | % communes avec future gare GPE : Q1=31.5%, Q4=7.37% |
-| **% Pauvres aidés** | Stat | Combien de communes pauvres gagnent ? | 31.5% des communes Q1 auront une gare GPE |
-| **% Riches aidés** | Stat | Combien de communes riches gagnent ? | 7.69% des communes Q4 auront une gare GPE |
-| **Écart d'aide** | Stat | **Verdict final** | 31.5% - 7.69% = **+23.8 points → GPE aide plus les pauvres** ✓ |
+| **Accessibilité par revenu** | Bar chart | Y a-t-il une inégalité actuelle ? | Moyenne d'arrêts/10k hab par quartile (Q1=très précaire→7.45, Q4=aisé→24.37) |
+| **Communes et habitants avec une gare GPE** | Bar chart | Qui bénéficie le plus ? | Communes avec future gare GPE : Q1=27.78%, Q4=9.43% ; habitants de ces communes : Q1=45.6%, Q4=34.03% |
+| **Très précaires (Q1)** | Stat | Combien de communes pauvres gagnent ? | 27.78% des communes Q1 auront une gare GPE |
+| **Aisés (Q4)** | Stat | Combien de communes riches gagnent ? | 9.43% des communes Q4 auront une gare GPE |
+| **Écart d'aide Q1 − Q4** | Stat | Le GPE cible-t-il plus les plus précaires ? | 27.78% - 9.43% = **+18.35 points** en faveur des plus précaires (mais voir les limites ci-dessous) |
+| **Conclusion et limites** | Texte | Que conclure, et avec quelles réserves ? | Résumé nuancé, repris ci-dessous |
 
-**Résultat :** Le GPE **réduit les inégalités** en ciblant les communes pauvres et mal desservies.
+Les quartiles sont des **quartiles d'habitants** calculés par dbt (`quartile_revenu`, modèle `precarite_vs_mobilite`) : chaque groupe compte environ 3,1 millions d'habitants, et le dashboard ne recopie aucun seuil de revenu. Les 14 communes dont l'INSEE ne diffuse pas le revenu (857 habitants) n'ont pas de quartile et sont exclues. Les requêtes de `grafana/queries/` donnent les mêmes chiffres que le dashboard.
+
+**Résultat :** le GPE **cible en priorité les communes les plus précaires** : 27,8 % des communes du quartile Q1 auront une gare, contre 9,4 % chez les plus aisées (Q4). Mais il **ne réduit pas les inégalités de façon démontrée** : les quartiles du milieu sont les moins servis (Q2 : 5,4 %, Q3 : 1,6 %), et les plus aisés (Q4) sont mieux servis qu'eux.
+
+**Limites de l'analyse :**
+
+- On mesure la **présence d'une gare GPE dans la commune**, pas le temps de trajet gagné ni la fréquence des trains (nous n'avons pas ces données).
+- Une gare dans la commune n'est pas forcément proche de tous ses habitants.
+- Les arrêts actuels sont comptés dans 1 km autour du centre de la commune : c'est une approximation.
+- 50 communes très précaires et mal desservies restent sans gare GPE, contre 42 ciblées.
+- On constate une corrélation, pas un effet prouvé du GPE.
 
 ---
 
